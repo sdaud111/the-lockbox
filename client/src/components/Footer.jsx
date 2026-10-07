@@ -43,7 +43,7 @@ export default function Footer({
   ];
 
   return (
-    <footer className="border-t border-white/10 bg-[#1c1c1e] text-lg text-white">
+    <footer className="border-t border-white/10 bg-[#1c1c1e] text-sm text-white">
       <div className="mx-auto max-w-[88rem] px-6 lg:px-12">
         <div
           className="
@@ -85,7 +85,7 @@ export default function Footer({
                       focus-visible:text-white
                     "
                   >
-                    <Icon aria-hidden="true" className="text-xl" />
+                    <Icon aria-hidden="true" className="text-lg" />
                   </Element>
                 );
               })}
@@ -93,27 +93,31 @@ export default function Footer({
           </div>
 
           <div>
-            <h3 className="mb-7 text-2xl font-semibold">
+            <h3 className="mb-6 text-lg font-semibold">
               {siteContent.contact.heading}
             </h3>
 
-            <ul className="space-y-6">
+            <ul className="space-y-5">
               {contactItems
                 .filter((item) => item.label)
                 .map(({ key, icon: Icon, label, href }) => (
                   <li
                     key={key}
-                    className="flex items-start gap-4"
+                    className="flex items-start gap-3"
                   >
                     <Icon
                       aria-hidden="true"
-                      className="mt-1 shrink-0 text-xl"
+                      className="mt-1 shrink-0 text-base"
                     />
 
                     {href ? (
-                      <UnderlineLink label={label} href={href} />
+                      <UnderlineLink
+                        label={label}
+                        href={href}
+                        textClassName="text-sm"
+                      />
                     ) : (
-                      <span className="leading-7">{label}</span>
+                      <span className="leading-6">{label}</span>
                     )}
                   </li>
                 ))}
@@ -125,14 +129,17 @@ export default function Footer({
               key={group.heading}
               aria-label={`Footer ${group.heading}`}
             >
-              <h3 className="mb-7 text-2xl font-semibold">
+              <h3 className="mb-6 text-lg font-semibold">
                 {group.heading}
               </h3>
 
-              <ul className="space-y-3">
+              <ul className="space-y-2">
                 {group.links.map((link) => (
                   <li key={link.href}>
-                    <UnderlineLink {...link} />
+                    <UnderlineLink
+                      {...link}
+                      textClassName="text-sm"
+                    />
                   </li>
                 ))}
               </ul>
@@ -146,7 +153,7 @@ export default function Footer({
             md:flex-row md:items-center md:justify-between
           "
         >
-          <p className="text-base">
+          <p className="text-sm leading-6">
             © {new Date().getFullYear()} {siteContent.name}.{" "}
             {siteContent.copyright}
           </p>
@@ -157,6 +164,7 @@ export default function Footer({
                 key={href}
                 label={label}
                 href={href}
+                textClassName="text-sm"
               />
             ))}
           </div>

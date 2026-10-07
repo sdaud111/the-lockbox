@@ -45,7 +45,7 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <div className="text-lg text-white">
+    <div className="text-md text-white">
       <Navbar activeSection={activeSection} />
 
       <main>
