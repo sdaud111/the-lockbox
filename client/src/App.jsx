@@ -21,7 +21,6 @@ export default function App() {
   return (
     <Routes>
       <Route element={<MainLayout />}>
-        {/* Public pages */}
         <Route index element={<Landing />} />
         <Route path="login" element={<Login />} />
         <Route path="signup" element={<Signup />} />
@@ -32,17 +31,14 @@ export default function App() {
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
 
-        {/* Protected pages */}
         <Route element={<ProtectedRoute />}>
           <Route path="home" element={<Home />} />
         </Route>
 
-        {/* Admin pages */}
         <Route element={<AdminRoute />}>
           <Route path="admin" element={<Admin />} />
         </Route>
 
-        {/* Unknown pages */}
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
