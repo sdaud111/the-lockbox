@@ -59,9 +59,7 @@ export default function Auth({ type }) {
               id="password"
               name="password"
               type="password"
-              autoComplete={
-                isSignup ? "new-password" : "current-password"
-              }
+              autoComplete={isSignup ? "new-password" : "current-password"}
               className={styles.input}
             />
           </div>
@@ -73,10 +71,7 @@ export default function Auth({ type }) {
       </form>
 
       <button type="button" className={styles.googleButton}>
-        <FaGoogle
-          className={styles.googleIcon}
-          size={styles.googleIconSize}
-        />
+        <FaGoogle className={styles.googleIcon} size={styles.googleIconSize} />
         {isSignup ? "Sign up with Google" : "Login with Google"}
       </button>
     </div>

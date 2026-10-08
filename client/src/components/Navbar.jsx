@@ -11,15 +11,13 @@ const styles = {
   header:
     "fixed inset-x-0 top-0 z-50 flex h-24 items-center justify-between border-b border-white/10 bg-black/70 px-8 text-white backdrop-blur-md",
   logo: "h-18",
-  navigation:
-    "flex gap-8 rounded-full border-2 border-[#ffffff40] px-4 py-2",
+  navigation: "flex gap-8 rounded-full border-2 border-[#ffffff40] px-4 py-2",
   authContainer: "flex items-center gap-4",
   authLink:
     "rounded-lg py-4 text-white transition-colors duration-500 ease-linear",
   solid:
     "border border-[#0d5d56] bg-[#0d5d56] px-12 hover:bg-transparent focus-visible:bg-transparent",
-  plain:
-    "bg-transparent px-8 hover:bg-[#0d5d56] focus-visible:bg-[#0d5d56]",
+  plain: "bg-transparent px-8 hover:bg-[#0d5d56] focus-visible:bg-[#0d5d56]",
 };
 
 export default function Navbar() {
@@ -61,19 +59,14 @@ export default function Navbar() {
     <header className={`${styles.header} ${styles.text}`}>
       <BrandLogo href="/" className={styles.logo} />
 
-      <nav
-        aria-label="Main navigation"
-        className={styles.navigation}
-      >
+      <nav aria-label="Main navigation" className={styles.navigation}>
         {navigationItems.map((item) => (
           <UnderlineLink
             key={item.id}
             label={item.label}
             href={isLandingPage ? `#${item.id}` : item.href}
             active={
-              isLandingPage
-                ? activeSection === item.id
-                : pathname === item.href
+              isLandingPage ? activeSection === item.id : pathname === item.href
             }
             variant="menu"
             textClassName={styles.menuText}
