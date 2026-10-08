@@ -9,7 +9,7 @@ import {
 export const siteContent = {
   name: "The Lockbox",
   logo: Logo,
-  homeHref: "/#home",
+  homeHref: "/",
   copyright: "All rights reserved.",
 
   contact: {
@@ -21,11 +21,36 @@ export const siteContent = {
 };
 
 export const navigationItems = [
-  { id: "home", label: "Home", footerLabel: "Home" },
-  { id: "services", label: "Services", footerLabel: "Our Services" },
-  { id: "about", label: "About", footerLabel: "About Us" },
-  { id: "contact", label: "Contact Us", footerLabel: "Contact Us" },
-  { id: "faqs", label: "FAQs", footerLabel: "FAQs" },
+  {
+    id: "home",
+    label: "Home",
+    footerLabel: "Home",
+    href: "/",
+  },
+  {
+    id: "services",
+    label: "Services",
+    footerLabel: "Our Services",
+    href: "/services",
+  },
+  {
+    id: "about",
+    label: "About",
+    footerLabel: "About Us",
+    href: "/about",
+  },
+  {
+    id: "contact",
+    label: "Contact Us",
+    footerLabel: "Contact Us",
+    href: "/contact",
+  },
+  {
+    id: "faqs",
+    label: "FAQs",
+    footerLabel: "FAQs",
+    href: "/faqs",
+  },
 ];
 
 export const authLinks = [
@@ -44,8 +69,16 @@ export const authLinks = [
 ];
 
 export const legalLinks = [
-  { label: "Privacy", footerLabel: "Privacy Policy", href: "/privacy" },
-  { label: "Terms", footerLabel: "Terms & Conditions", href: "/terms" },
+  {
+    label: "Privacy",
+    footerLabel: "Privacy Policy",
+    href: "/privacy",
+  },
+  {
+    label: "Terms",
+    footerLabel: "Terms & Conditions",
+    href: "/terms",
+  },
 ];
 
 export const footerGroups = [
@@ -53,7 +86,7 @@ export const footerGroups = [
     heading: "Quick Links",
     links: navigationItems.map((item) => ({
       label: item.footerLabel,
-      href: `/#${item.id}`,
+      href: item.href,
     })),
   },
   {
@@ -63,7 +96,10 @@ export const footerGroups = [
         label: item.footerLabel,
         href: item.href,
       })),
-      { label: "Help & Support", href: "/#contact" },
+      {
+        label: "Help & Support",
+        href: "/contact",
+      },
       ...legalLinks.map((item) => ({
         label: item.footerLabel,
         href: item.href,

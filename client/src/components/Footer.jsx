@@ -14,6 +14,26 @@ import {
   socialPlatforms,
 } from "../config/siteContent";
 
+const styles = {
+  text: "text-sm leading-6",
+  heading: "mb-6 text-lg font-semibold",
+  contactIcon: "mt-1 shrink-0 text-base",
+  socialIcon: "text-lg",
+  footer: "border-t border-white/10 bg-[#1c1c1e] text-white",
+  container: "mx-auto max-w-[88rem] px-6 lg:px-12",
+  grid:
+    "grid grid-cols-1 gap-12 py-16 sm:grid-cols-2 lg:grid-cols-4",
+  socialContainer: "mt-7 flex flex-wrap gap-3",
+  socialButton:
+    "flex h-11 w-11 items-center justify-center rounded-full border border-[#ffffff40] bg-transparent text-[#0d5d56] transition-colors duration-500 ease-linear hover:border-[#0d5d56] hover:bg-[#0d5d56] hover:text-white focus-visible:border-[#0d5d56] focus-visible:bg-[#0d5d56] focus-visible:text-white",
+  contactList: "space-y-5",
+  contactItem: "flex items-start gap-3",
+  linkList: "space-y-2",
+  bottom:
+    "flex flex-col gap-6 border-t border-white/15 py-7 md:flex-row md:items-center md:justify-between",
+  legalContainer: "flex flex-wrap items-center gap-6",
+};
+
 export default function Footer({
   address = siteContent.contact.address,
   phone = siteContent.contact.phone,
@@ -43,22 +63,15 @@ export default function Footer({
   ];
 
   return (
-    <footer className="border-t border-white/10 bg-[#1c1c1e] text-sm text-white">
-      <div className="mx-auto max-w-[88rem] px-6 lg:px-12">
-        <div
-          className="
-            grid grid-cols-1 gap-12 py-16
-            sm:grid-cols-2 lg:grid-cols-4
-          "
-        >
+    <footer className={`${styles.footer} ${styles.text}`}>
+      <div className={styles.container}>
+        <div className={styles.grid}>
           <div>
             <BrandLogo />
 
-            <div className="mt-7 flex flex-wrap gap-3">
+            <div className={styles.socialContainer}>
               {socialPlatforms.map((platform) => {
-                const href =
-                  socialLinks[platform.key] || platform.href;
-
+                const href = socialLinks[platform.key] || platform.href;
                 const Icon = platform.icon;
                 const Element = href ? "a" : "button";
 
@@ -73,19 +86,12 @@ export default function Footer({
                         }
                       : { type: "button" })}
                     aria-label={platform.label}
-                    className="
-                      flex h-11 w-11 items-center justify-center
-                      rounded-full border border-[#ffffff40]
-                      bg-transparent text-[#0d5d56]
-                      transition-colors duration-500 ease-linear
-                      hover:border-[#0d5d56]
-                      hover:bg-[#0d5d56] hover:text-white
-                      focus-visible:border-[#0d5d56]
-                      focus-visible:bg-[#0d5d56]
-                      focus-visible:text-white
-                    "
+                    className={styles.socialButton}
                   >
-                    <Icon aria-hidden="true" className="text-lg" />
+                    <Icon
+                      aria-hidden="true"
+                      className={styles.socialIcon}
+                    />
                   </Element>
                 );
               })}
@@ -93,31 +99,28 @@ export default function Footer({
           </div>
 
           <div>
-            <h3 className="mb-6 text-lg font-semibold">
+            <h3 className={styles.heading}>
               {siteContent.contact.heading}
             </h3>
 
-            <ul className="space-y-5">
+            <ul className={styles.contactList}>
               {contactItems
                 .filter((item) => item.label)
                 .map(({ key, icon: Icon, label, href }) => (
-                  <li
-                    key={key}
-                    className="flex items-start gap-3"
-                  >
+                  <li key={key} className={styles.contactItem}>
                     <Icon
                       aria-hidden="true"
-                      className="mt-1 shrink-0 text-base"
+                      className={styles.contactIcon}
                     />
 
                     {href ? (
                       <UnderlineLink
                         label={label}
                         href={href}
-                        textClassName="text-sm"
+                        textClassName={styles.text}
                       />
                     ) : (
-                      <span className="leading-6">{label}</span>
+                      <span className={styles.text}>{label}</span>
                     )}
                   </li>
                 ))}
@@ -129,16 +132,14 @@ export default function Footer({
               key={group.heading}
               aria-label={`Footer ${group.heading}`}
             >
-              <h3 className="mb-6 text-lg font-semibold">
-                {group.heading}
-              </h3>
+              <h3 className={styles.heading}>{group.heading}</h3>
 
-              <ul className="space-y-2">
+              <ul className={styles.linkList}>
                 {group.links.map((link) => (
                   <li key={link.href}>
                     <UnderlineLink
                       {...link}
-                      textClassName="text-sm"
+                      textClassName={styles.text}
                     />
                   </li>
                 ))}
@@ -147,24 +148,19 @@ export default function Footer({
           ))}
         </div>
 
-        <div
-          className="
-            flex flex-col gap-6 border-t border-white/15 py-7
-            md:flex-row md:items-center md:justify-between
-          "
-        >
-          <p className="text-sm leading-6">
+        <div className={styles.bottom}>
+          <p className={styles.text}>
             © {new Date().getFullYear()} {siteContent.name}.{" "}
             {siteContent.copyright}
           </p>
 
-          <div className="flex flex-wrap items-center gap-6">
+          <div className={styles.legalContainer}>
             {legalLinks.map(({ label, href }) => (
               <UnderlineLink
                 key={href}
                 label={label}
                 href={href}
-                textClassName="text-sm"
+                textClassName={styles.text}
               />
             ))}
           </div>

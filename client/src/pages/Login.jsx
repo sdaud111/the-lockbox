@@ -1,9 +1,13 @@
 import Auth from "../components/Auth";
 
+const styles = {
+  page: "flex flex-1 items-center justify-center px-6 py-16",
+};
+
 export default function Login() {
   return (
-    <div className="flex flex-col gap-8 justify-center items-center h-screen">
+    <div className={styles.page}>
       <Auth type="Login" />
     </div>
-  )
+  );
 }
