@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth/minimal";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "./db/index.js";
+import "dotenv/config";
 
 export const auth = betterAuth({
   trustedOrigins: ["http://localhost:5173"],

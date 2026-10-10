@@ -4,6 +4,8 @@ import { useLocation } from "react-router-dom";
 import BrandLogo from "./BrandLogo";
 import UnderlineLink from "./UnderlineLink";
 import { navigationItems, authLinks } from "../config/siteContent";
+import { authClient } from "../../lib/auth-client";
+import SignoutButton from "./SignoutButton";
 
 const styles = {
   text: "text-base leading-6",
@@ -24,6 +26,7 @@ export default function Navbar() {
   const { pathname } = useLocation();
   const isLandingPage = pathname === "/";
   const [activeSection, setActiveSection] = useState("home");
+  const { data: session, isPending } = authClient.useSession();
 
   useEffect(() => {
     if (!isLandingPage) return;
@@ -55,6 +58,8 @@ export default function Navbar() {
     };
   }, [isLandingPage]);
 
+  if (isPending) return null;
+
   return (
     <header className={`${styles.header} ${styles.text}`}>
       <BrandLogo href="/" className={styles.logo} />
@@ -74,19 +79,23 @@ export default function Navbar() {
         ))}
       </nav>
 
-      <div className={styles.authContainer}>
-        {authLinks.map((item) => (
-          <a
-            key={item.href}
-            href={item.href}
-            className={`${styles.authLink} ${styles.text} ${
-              item.variant === "solid" ? styles.solid : styles.plain
-            }`}
-          >
-            {item.label}
-          </a>
-        ))}
-      </div>
+      {session ? (
+        <SignoutButton />
+      ) : (
+        <div className={styles.authContainer}>
+          {authLinks.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className={`${styles.authLink} ${styles.text} ${
+                item.variant === "solid" ? styles.solid : styles.plain
+              }`}
+            >
+              {item.label}
+            </a>
+          ))}
+        </div>
+      )}
     </header>
   );
 }

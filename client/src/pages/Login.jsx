@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { FaGoogle } from "react-icons/fa";
 import { authClient } from "../../lib/auth-client";
+import GoogleLoginButton from "../components/GoogleLoginButton";
 
 const styles = {
   page: "flex flex-1 items-center justify-center px-6 py-16",
@@ -16,10 +16,6 @@ const styles = {
   input: "w-80 border-slate-300 border-2 h-8 rounded-md p-2",
   submit:
     "bg-[rgb(13,93,86)] text-white rounded-md py-2 cursor-pointer hover:bg-[rgba(13,93,86,0.9)]",
-  googleButton:
-    "flex gap-2 items-center justify-center border-2 border-slate-300 py-2 rounded-md self-stretch",
-  googleIcon: "w-8",
-  googleIconSize: 18,
 };
 
 export default function Login() {
@@ -100,13 +96,7 @@ export default function Login() {
           </button>
         </form>
 
-        <button type="button" className={styles.googleButton}>
-          <FaGoogle
-            className={styles.googleIcon}
-            size={styles.googleIconSize}
-          />
-          Login with Google
-        </button>
+        <GoogleLoginButton />
       </div>
     </div>
   );
