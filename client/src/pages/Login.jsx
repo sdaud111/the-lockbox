@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { authClient } from "../../lib/auth-client";
 import GoogleLoginButton from "../components/GoogleLoginButton";
+import { useLocation } from "react-router-dom";
 
 const styles = {
   page: "flex flex-1 items-center justify-center px-6 py-16",
@@ -24,6 +25,9 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const location = useLocation();
+  const from = location.state?.from || "/home";
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -33,7 +37,7 @@ export default function Login() {
         email, // user email address
         password, // user password -> min 8 characters by default
         rememberMe: true,
-        callbackURL: "/dashboard", // A URL to redirect to after the user verifies their email (optional)
+        callbackURL: `${from}`, // A URL to redirect to after the user verifies their email (optional)
       });
       if (error) {
         setError(error.message);

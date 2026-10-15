@@ -4,8 +4,8 @@ import { useLocation } from "react-router-dom";
 import BrandLogo from "./BrandLogo";
 import UnderlineLink from "./UnderlineLink";
 import { navigationItems, authLinks } from "../config/siteContent";
-import { authClient } from "../../lib/auth-client";
 import SignoutButton from "./SignoutButton";
+import { useAuth } from "../context/AuthContext";
 
 const styles = {
   text: "text-base leading-6",
@@ -26,7 +26,7 @@ export default function Navbar() {
   const { pathname } = useLocation();
   const isLandingPage = pathname === "/";
   const [activeSection, setActiveSection] = useState("home");
-  const { data: session, isPending } = authClient.useSession();
+  const { user, isPending } = useAuth();
 
   useEffect(() => {
     if (!isLandingPage) return;
@@ -58,6 +58,7 @@ export default function Navbar() {
     };
   }, [isLandingPage]);
 
+  // RETURN LOADING SPINNER
   if (isPending) return null;
 
   return (
@@ -79,7 +80,7 @@ export default function Navbar() {
         ))}
       </nav>
 
-      {session ? (
+      {user ? (
         <SignoutButton />
       ) : (
         <div className={styles.authContainer}>
