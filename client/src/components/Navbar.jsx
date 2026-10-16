@@ -6,6 +6,7 @@ import UnderlineLink from "./UnderlineLink";
 import { navigationItems, authLinks } from "../config/siteContent";
 import SignoutButton from "./SignoutButton";
 import { useAuth } from "../context/AuthContext";
+import ThemeToggle from "./ThemeToggle";
 
 const styles = {
   text: "text-base leading-6",
@@ -79,6 +80,8 @@ export default function Navbar() {
           />
         ))}
       </nav>
+
+      <ThemeToggle />
 
       {user ? (
         <SignoutButton />
