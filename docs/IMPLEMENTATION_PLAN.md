@@ -4,28 +4,28 @@ Phased plan derived from `docs/REQUIREMENTS.md` (FR-xx, §5.x) and `docs/ARCHITE
 
 ## Current Status
 
-| Functionality | Status |
-|---|---|
-| Email/password registration and login (FR-01) | ✅ Implemented (Better Auth, hashed passwords) |
-| Google OAuth (FR-01) | ✅ Implemented |
-| Sessions and logout (FR-02) | ✅ Implemented (DB-backed cookie sessions) |
-| Admin role, `authenticate` / `authenticateAdmin` middleware, client `ProtectedRoute` / `AdminRoute` (FR-13) | 🟡 Partial: no admin features yet, Admin page is a placeholder |
-| Supabase client (`backend/config/supabase.js`), axios client (`client/lib/axios.js`) | 🟡 Created but unused |
-| Profile management (FR-03) | ⬜ Pending |
-| Upload, validation, encrypted storage (FR-04, FR-05) | ⬜ Pending |
-| File list / download / delete (FR-06) | ⬜ Pending |
-| Sharing, permissions, links, revocation (FR-07 to FR-10) | ⬜ Pending |
-| Integrity verification (FR-11) | ⬜ Pending |
-| Audit logging (FR-12) | ⬜ Pending |
-| Rate limiting, security headers, error handling (§5.6) | ⬜ Pending |
-| Approved deps `multer`, `helmet`, `express-rate-limit`, `file-type` | ⬜ Not installed |
-| Formatting (Oxfmt) and automated tests (Vitest, `node:test` + Supertest) | ✅ Implemented (Phase T) |
+| Functionality                                                                                               | Status                                                                               |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Email/password registration and login (FR-01)                                                               | ✅ Implemented (Better Auth, hashed passwords)                                       |
+| Google OAuth (FR-01)                                                                                        | ✅ Implemented                                                                       |
+| Sessions and logout (FR-02)                                                                                 | ✅ Implemented (DB-backed cookie sessions)                                           |
+| Admin role, `authenticate` / `authenticateAdmin` middleware, client `ProtectedRoute` / `AdminRoute` (FR-13) | 🟡 Partial: no admin features yet, Admin page is a placeholder                       |
+| Supabase client (`backend/config/supabase.js`), axios client (`client/lib/axios.js`)                        | 🟡 Created but unused                                                                |
+| Profile management (FR-03)                                                                                  | ⬜ Pending                                                                           |
+| Upload, validation, encrypted storage (FR-04, FR-05)                                                        | ⬜ Pending                                                                           |
+| File list / download / delete (FR-06)                                                                       | ⬜ Pending                                                                           |
+| Sharing, permissions, links, revocation (FR-07 to FR-10)                                                    | ⬜ Pending                                                                           |
+| Integrity verification (FR-11)                                                                              | ⬜ Pending                                                                           |
+| Audit logging (FR-12)                                                                                       | 🟡 Partial: schema (migration applied) + `logEvent` service done; auth hooks pending |
+| Rate limiting, security headers, error handling (§5.6)                                                      | ✅ Implemented (Phase 0)                                                             |
+| Approved deps `multer`, `helmet`, `express-rate-limit`, `file-type`                                         | 🟡 `helmet`, `express-rate-limit` installed; `multer`, `file-type` pending (Phase 2) |
+| Formatting (Oxfmt) and automated tests (Vitest, `node:test` + Supertest)                                    | ✅ Implemented (Phase T)                                                             |
 
 ## Phase Dependencies
 
 ```
 Phase T (tooling: formatting + test setup)  ✅ done
-   └─> Phase 0 (fixes + security baseline)
+   └─> Phase 0 (fixes + security baseline)  ✅ done
    └─> Phase 1 (audit logging)
           └─> Phase 2 (encrypted upload + storage)
                  └─> Phase 3 (file management + integrity)
@@ -48,33 +48,38 @@ Phase T (tooling: formatting + test setup)  ✅ done
 
 **Initial tests:** `authenticate` / `authenticateAdmin` (401, 403, success, cookie forwarding, fail-closed on lookup errors), CORS policy and Better Auth mounting; `ProtectedRoute`, `AdminRoute`, `AuthContext`, `SignoutButton`, `ThemeToggle`.
 
-**Verify:** `npm test` passes in `backend/` (12 tests) and `client/` (16 tests).
+**Cleanup:** entire codebase formatted with `npm run format`; the six pre-existing ESLint errors fixed (unused variables in `Login.jsx` / `Signup.jsx`; `useAuth` and the context object moved from `AuthContext.jsx` to `context/useAuth.js`). No behavior changes.
+
+**Verify:** `npm test` passes in `backend/` (12 tests) and `client/` (16 tests); `npm run lint` and `npm run format:check` are clean.
 
 **Applies to every later phase:** each phase's "Verify" checks should be turned into automated tests where practical (backend endpoints via Supertest with `auth.api.getSession` and storage/DB access mocked; client components via React Testing Library). Before a phase is considered done: tests added/updated and passing, `client` lint clean for touched files, and changed files pass `npx oxfmt --check`.
 
 ---
 
-## Phase 0: Bug Fixes and Security Baseline
+## Phase 0: Bug Fixes and Security Baseline ✅ Complete
 
 **Why first:** existing auth flows are broken and the backend lacks basic protections every later endpoint depends on.
 
 **Backend**
-- `config/env.js`: load `dotenv/config` and validate required env vars at startup (fail fast). Import it first in `app.js`; fixes the `supabase.js` env-loading order issue.
-- Replace hardcoded origins with `CLIENT_URL` (CORS in `app.js`, `trustedOrigins` in `auth.js`); use `BETTER_AUTH_URL` as Better Auth `baseURL`.
-- Install `helmet`, `express-rate-limit`. Middleware order: `helmet` → `cors` → Better Auth handler → `express.json({ limit: "100kb" })` → routers → `errorHandler`.
-- `middleware/errorHandler.js`: log details server-side; return generic messages to clients.
-- Better Auth: `rateLimit: { enabled: true }` with stricter limits on sign-in/sign-up; admin plugin `defaultRole: "user"`.
-- Remove unused `express-session` dependency.
+
+- ✅ `config/env.js`: load `dotenv/config` and validate required env vars at startup (fail fast). Import it first in `app.js`; fixes the `supabase.js` env-loading order issue. Validates all required vars (Postgres URL scheme, secret ≥ 32 chars, http(s) origins, optional `PORT`; https required when `NODE_ENV=production`), reports all problems at once without echoing secrets; `auth.js`, `db/index.js`, `config/supabase.js`, `index.js` read from it. Tests: `tests/env.test.js`.
+- ✅ Replace hardcoded origins with `CLIENT_URL` (CORS in `app.js`, `trustedOrigins` in `auth.js`); use `BETTER_AUTH_URL` as Better Auth `baseURL`. Read and validated (required, absolute http(s) URL, normalized to origin) in `config/env.js`; `backend/.env.example` added. Tests: `tests/env.test.js`, `tests/app.test.js`. Full validation of the remaining env vars is still open (item above).
+- ✅ Install `helmet`, `express-rate-limit`. Middleware order: `helmet` → `cors` → auth limiter (`middleware/rateLimit.js`: 20 req / 15 min / IP on sign-in, sign-up, password-reset and change-password/email paths) → Better Auth handler → API limiter (300 req / 15 min on `/api`) → `express.json({ limit: "100kb" })` → routers → `notFound` → `errorHandler`. Tests: `tests/rateLimit.test.js`, `tests/app.test.js`.
+- ✅ `middleware/errorHandler.js`: log details server-side; return generic messages to clients (4xx → standard status text, everything else → 500 `Internal server error`; delegates when headers were already sent). JSON 404 via `notFound`. Tests: `tests/errorHandler.test.js`, `tests/app.test.js`.
+- ✅ Better Auth: `rateLimit: { enabled: true }` with stricter limits on sign-in/sign-up (built-in rules: 3 req / 10 s on sign-in, sign-up, change-password/email); admin plugin `defaultRole: "user"`, `adminRoles: ["admin"]`. `forwardTrustedClientIp` rewrites `X-Forwarded-For` to Express's `req.ip` before the Better Auth handler so its limiter can't be bypassed by spoofing or collapse into one shared bucket. Tests: `tests/betterAuthRateLimit.test.js`, `tests/clientIp.test.js`, `tests/env.test.js`.
+- ✅ Remove unused `express-session` dependency.
 
 **Frontend**
-- `Signup.jsx`, `GoogleLoginButton.jsx`: redirect to `/home` instead of the non-existent `/dashboard`.
-- `Login.jsx`: navigate to `from` on successful login.
-- Use `VITE_API_URL` in `lib/auth-client.js` and `lib/axios.js`.
-- Remove duplicate `react-router` package (code only imports `react-router-dom`).
+
+- ✅ `Signup.jsx`, `GoogleLoginButton.jsx`: redirect to `/home` instead of the non-existent `/dashboard`.
+- ✅ `Login.jsx`: navigate to `from` (validated in-app path, default `/home`) on successful login. Login/Signup redirect declaratively once `useAuth()` reports a user, avoiding a race with Better Auth's post-sign-in session refetch; already signed-in users are also redirected away. Tests: `Login.test.jsx`, `Signup.test.jsx`, `GoogleLoginButton.test.jsx`.
+- ✅ Use `VITE_API_URL` in `lib/auth-client.js` and `lib/axios.js` (read and validated in `lib/env.js`; `client/.env.example` added). Google `callbackURL` uses `window.location.origin`. Tests: `lib/env.test.js`, `GoogleLoginButton.test.jsx`.
 
 **Database:** none.
 
-**Verify:** signup, email login and Google login each land on `/home`; logout returns to `/login`; repeated bad logins return 429; response headers include helmet defaults; a thrown error returns a generic message with no stack trace; backend refuses to start with a missing env var.
+**Deferred cleanup:** `client/package.json` still lists both `react-router` (v8) and `react-router-dom` (v7); code imports only `react-router-dom`. Remove the duplicate in Phase 7.
+
+**Verify:** ✅ manually verified. Signup, email login and Google login each land on `/home`; logout returns to `/login`; repeated bad logins return 429; response headers include helmet defaults; a thrown error returns a generic message with no stack trace; backend refuses to start with a missing env var.
 
 ---
 
@@ -82,15 +87,16 @@ Phase T (tooling: formatting + test setup)  ✅ done
 
 **Why now:** every later phase records events; building the logger first avoids retrofitting.
 
-**Database:** `audit_logs` table and `audit_action` enum (ARCHITECTURE §5, §12). Run `npm run generate` and `npm run migrate`.
+**Database:** ✅ `audit_logs` table and `audit_action` enum (ARCHITECTURE §5, §12) in `db/schema.js`; migration `drizzle/0003_redundant_masked_marvel.sql` generated and applied. Indexes on `(actor_user_id, created_at)`, `created_at` and `action`; `created_at` is `timestamptz`. Tests: `tests/auditSchema.test.js`.
 
 **Backend**
-- `services/audit.service.js`: `logEvent(req, action, { resourceType, resourceId, success, details })`; captures actor, IP, user agent; swallows its own errors.
+
+- ✅ `services/audit.service.js`: `logEvent(req, action, { resourceType, resourceId, success, details, actorUserId })`; captures actor (explicit `actorUserId`, else `req.user.id`, else null), `req.ip` and user agent; rejects unknown actions; redacts sensitive `details` keys and binary data (`sanitizeDetails`); never throws (resolves `false` and logs on DB failure). Tests: `tests/auditService.test.js`.
 - Better Auth `hooks.after` to record sign-up, sign-in (success and failure) and sign-out.
 
 **Frontend:** none yet (views come in Phase 6).
 
-**Verify:** sign in, fail a sign-in, sign out → three rows in `audit_logs`; no passwords or tokens in `details`.
+**Verify:** (pending: needs the auth hooks) sign in, fail a sign-in, sign out → three rows in `audit_logs`; no passwords or tokens in `details`.
 
 ---
 
@@ -101,6 +107,7 @@ Phase T (tooling: formatting + test setup)  ✅ done
 **Database:** `files` table (ARCHITECTURE §5): metadata, `storage_path`, `sha256`, file IV/tag, wrapped key + IV/tag.
 
 **Backend**
+
 - Install `multer`, `file-type`.
 - `services/crypto.service.js`: `encryptFile`, `decryptFile`, `sha256`, key wrap/unwrap with AES-256-GCM via `node:crypto` (envelope encryption, ARCHITECTURE §8).
 - `services/storage.service.js`: `putObject`, `getObject`, `deleteObject` (only module that imports `config/supabase.js`).
@@ -118,6 +125,7 @@ Phase T (tooling: formatting + test setup)  ✅ done
 **Depends on:** Phase 2.
 
 **Backend**
+
 - `services/access.service.js`: `getFileAccess(userId, fileId)`. In this phase it returns only `'owner'` or `null`; Phase 4 extends it.
 - `GET /api/files`, `GET /api/files/:id`, `GET /api/files/:id/download`, `DELETE /api/files/:id`, `POST /api/files/:id/verify`.
 - Download pipeline: fetch → unwrap key → decrypt (GCM tag check) → recompute SHA-256 and compare with `timingSafeEqual` → send with safe `Content-Disposition`, `nosniff`, `no-store`. On failure log `INTEGRITY_FAILURE`.
@@ -137,6 +145,7 @@ Phase T (tooling: formatting + test setup)  ✅ done
 **Database:** `file_shares` table with `permission` enum (`view`, `download`), `expires_at`, `revoked_at`, unique `(file_id, shared_with_user_id)`.
 
 **Backend**
+
 - Extend `getFileAccess` to honor active (non-revoked, non-expired) shares.
 - `GET/POST /api/files/:id/shares`, `PATCH /api/shares/:id`, `DELETE /api/shares/:id` (soft revoke). Owner-only.
 - `GET /api/files/shared-with-me`.
@@ -157,6 +166,7 @@ Phase T (tooling: formatting + test setup)  ✅ done
 **Database:** `share_links` table storing only the SHA-256 `token_hash`, plus `permission`, required `expires_at`, `revoked_at`, `access_count`.
 
 **Backend**
+
 - `GET/POST /api/files/:id/links`, `DELETE /api/links/:id` (owner only). Token = 32 random bytes (base64url), returned once. Expiry presets: 1 h, 24 h, 7 d.
 - Public `GET /api/public/links/:token` and `/download`: hash the token, check revoked/expired, reuse the Phase 3 download pipeline. Strict rate limiter.
 - Audit `LINK_CREATE`, `LINK_ACCESS`, `LINK_REVOKE`.
@@ -172,11 +182,13 @@ Phase T (tooling: formatting + test setup)  ✅ done
 **Depends on:** Phase 1 (audit data). Can be built alongside Phases 4–5.
 
 **Backend**
+
 - `GET /api/audit-logs` (own events, paginated).
 - `GET /api/admin/audit-logs` behind `authenticateAdmin` (filter by user, action, date range; paginated).
 - User management reuses Better Auth admin endpoints (`listUsers`, `setRole`, `banUser`); log role changes and bans via hooks.
 
 **Frontend**
+
 - `Profile` page: view and edit name via `authClient.updateUser`; change password for email accounts.
 - `Activity` page for the user's own events.
 - `Admin` page: user table (role change, ban or unban) and audit log table with filters.
@@ -189,11 +201,12 @@ Phase T (tooling: formatting + test setup)  ✅ done
 
 **Depends on:** all previous phases.
 
+- Remove the duplicate `react-router` dependency from `client/` (deferred from Phase 0).
 - Walk through REQUIREMENTS §5 point by point and confirm each item is covered.
 - Review error responses for leaked details, and check every file route calls `getFileAccess`.
 - Deploy behind HTTPS (hosting platform TLS) with `BETTER_AUTH_URL` and `CLIENT_URL` set to https URLs so cookies are `Secure`.
 - Document known limitations for the report: master key stored in env (no KMS), "view" permission is not DRM, losing `FILE_ENCRYPTION_KEY` makes files unrecoverable, in-memory uploads capped at 10 MB.
-- Run `npm test` in both packages, `npm run lint` in `client/`, `npm run format:check` at the root (after a one-time full reformat), and the manual checklist from Phases 0–6.
+- Run `npm test` in both packages, `npm run lint` in `client/`, `npm run format:check` at the root, and the manual checklist from Phases 0–6.
 
 ## Testing Approach
 

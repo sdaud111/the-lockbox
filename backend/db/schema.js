@@ -1,5 +1,14 @@
 import { relations } from "drizzle-orm";
-import { pgTable, text, timestamp, boolean, index } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  pgEnum,
+  text,
+  timestamp,
+  boolean,
+  index,
+  uuid,
+  jsonb,
+} from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -78,9 +87,68 @@ export const verification = pgTable(
   (table) => [index("verification_identifier_idx").on(table.identifier)],
 );
 
+// Security-relevant events (FR-12, ARCHITECTURE §12). Append-only: rows are
+// never updated or deleted by the application.
+export const AUDIT_ACTIONS = Object.freeze([
+  "AUTH_SIGN_IN",
+  "AUTH_SIGN_IN_FAILED",
+  "AUTH_SIGN_OUT",
+  "AUTH_SIGN_UP",
+  "FILE_UPLOAD",
+  "FILE_UPLOAD_REJECTED",
+  "FILE_DOWNLOAD",
+  "FILE_PREVIEW",
+  "FILE_DELETE",
+  "SHARE_CREATE",
+  "SHARE_UPDATE",
+  "SHARE_REVOKE",
+  "LINK_CREATE",
+  "LINK_ACCESS",
+  "LINK_REVOKE",
+  "INTEGRITY_FAILURE",
+  "ACCESS_DENIED",
+  "ADMIN_ROLE_CHANGE",
+  "ADMIN_BAN_USER",
+]);
+
+export const auditAction = pgEnum("audit_action", AUDIT_ACTIONS);
+
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Nullable: anonymous events (failed sign-in, public link access) have no
+    // actor, and the log must outlive a deleted user account.
+    actorUserId: text("actor_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    action: auditAction("action").notNull(),
+    // No foreign key: the record must survive deletion of the file/share/link.
+    resourceType: text("resource_type"),
+    resourceId: text("resource_id"),
+    success: boolean("success").default(true).notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    // Extra context. Never store passwords, tokens, keys or file contents.
+    details: jsonb("details"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("audit_logs_actorUserId_createdAt_idx").on(
+      table.actorUserId,
+      table.createdAt,
+    ),
+    index("audit_logs_createdAt_idx").on(table.createdAt),
+    index("audit_logs_action_idx").on(table.action),
+  ],
+);
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
+  auditLogs: many(auditLogs),
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({
@@ -93,6 +161,13 @@ export const sessionRelations = relations(session, ({ one }) => ({
 export const accountRelations = relations(account, ({ one }) => ({
   user: one(user, {
     fields: [account.userId],
+    references: [user.id],
+  }),
+}));
+
+export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
+  actor: one(user, {
+    fields: [auditLogs.actorUserId],
     references: [user.id],
   }),
 }));
