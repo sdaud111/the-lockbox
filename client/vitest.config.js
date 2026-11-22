@@ -7,8 +7,10 @@ export default mergeConfig(
     test: {
       environment: "jsdom",
       setupFiles: ["./src/test/setup.js"],
-      include: ["src/**/*.test.{js,jsx}"],
+      include: ["src/**/*.test.{js,jsx}", "lib/**/*.test.{js,jsx}"],
       restoreMocks: true,
+      // Fixed value so tests never depend on a developer's client/.env.
+      env: { VITE_API_URL: "http://api.lockbox.test:3000" },
     },
   }),
 );

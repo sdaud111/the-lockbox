@@ -1,20 +1,49 @@
+import { CLIENT_URL } from "./config/env.js";
 import express from "express";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./auth.js";
 import cors from "cors";
+import helmet from "helmet";
+import {
+  AUTH_RATE_LIMITED_PATHS,
+  createApiLimiter,
+  createAuthLimiter,
+  forwardTrustedClientIp,
+} from "./middleware/rateLimit.js";
+import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
 
+// Order matters:
+// 1. helmet: security headers on every response, including errors and 429s.
+// 2. cors: before limiters so the browser can read 429 responses.
+// 3. auth limiter → trusted client IP for Better Auth → Better Auth handler
+//    (handles /api/auth/* itself).
+// 4. API limiter and JSON body parsing (after Better Auth, which reads the
+//    raw body itself) for the app's own routes.
+// 5. 404, then the central error handler last.
+app.use(helmet());
+
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: CLIENT_URL,
     credentials: true,
   }),
 );
 
+app.use(AUTH_RATE_LIMITED_PATHS, createAuthLimiter());
+app.use("/api/auth", forwardTrustedClientIp);
+
 app.all("/api/auth/{*any}", toNodeHandler(auth));
 
+app.use("/api", createApiLimiter());
+
 // Mount body-parsing middleware after the Better Auth handler.
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
+
+// App routers go here (Phase 1+).
+
+app.use(notFound);
+app.use(errorHandler);
 
 export default app;

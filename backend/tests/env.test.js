@@ -1,0 +1,149 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { loadEnv, readOriginEnv } from "../config/env.js";
+import { auth } from "../auth.js";
+
+const validEnv = {
+  DATABASE_URL: "postgres://user:db-password@localhost:5432/lockbox",
+  BETTER_AUTH_SECRET: "s".repeat(32),
+  BETTER_AUTH_URL: "http://localhost:3000",
+  CLIENT_URL: "http://localhost:5173",
+  GOOGLE_CLIENT_ID: "google-id",
+  GOOGLE_CLIENT_SECRET: "google-secret",
+  SUPABASE_URL: "https://project.supabase.co",
+  SUPABASE_SECRET_KEY: "supabase-key",
+};
+
+describe("readOriginEnv", () => {
+  it("returns the origin without a trailing slash or path", () => {
+    assert.equal(
+      readOriginEnv("CLIENT_URL", { CLIENT_URL: "http://localhost:5173/" }),
+      "http://localhost:5173",
+    );
+    assert.equal(
+      readOriginEnv("CLIENT_URL", { CLIENT_URL: "https://app.example.com/x" }),
+      "https://app.example.com",
+    );
+  });
+
+  it("throws when the variable is missing or empty", () => {
+    assert.throws(() => readOriginEnv("CLIENT_URL", {}), /Missing.*CLIENT_URL/);
+    assert.throws(
+      () => readOriginEnv("CLIENT_URL", { CLIENT_URL: "" }),
+      /Missing.*CLIENT_URL/,
+    );
+  });
+
+  it("throws for relative or non-http URLs", () => {
+    assert.throws(
+      () => readOriginEnv("CLIENT_URL", { CLIENT_URL: "localhost:5173" }),
+      /CLIENT_URL/,
+    );
+    assert.throws(
+      () => readOriginEnv("CLIENT_URL", { CLIENT_URL: "/app" }),
+      /absolute URL/,
+    );
+    assert.throws(
+      () => readOriginEnv("CLIENT_URL", { CLIENT_URL: "ftp://example.com" }),
+      /http or https/,
+    );
+  });
+});
+
+describe("loadEnv", () => {
+  it("accepts a complete development configuration", () => {
+    const config = loadEnv(validEnv);
+
+    assert.equal(config.NODE_ENV, "development");
+    assert.equal(config.PORT, 3000);
+    assert.equal(config.CLIENT_URL, "http://localhost:5173");
+    assert.equal(config.SUPABASE_URL, "https://project.supabase.co");
+    assert.ok(Object.isFrozen(config));
+  });
+
+  it("reports every missing variable in one error", () => {
+    assert.throws(
+      () => loadEnv({}),
+      (err) => {
+        for (const name of Object.keys(validEnv)) {
+          assert.match(err.message, new RegExp(name));
+        }
+        return true;
+      },
+    );
+  });
+
+  it("treats whitespace-only values as missing", () => {
+    assert.throws(
+      () => loadEnv({ ...validEnv, GOOGLE_CLIENT_SECRET: "   " }),
+      /Missing required environment variable GOOGLE_CLIENT_SECRET/,
+    );
+  });
+
+  it("rejects a short BETTER_AUTH_SECRET without echoing it", () => {
+    assert.throws(
+      () => loadEnv({ ...validEnv, BETTER_AUTH_SECRET: "too-short-secret" }),
+      (err) => {
+        assert.match(err.message, /BETTER_AUTH_SECRET must be at least 32/);
+        assert.doesNotMatch(err.message, /too-short-secret/);
+        return true;
+      },
+    );
+  });
+
+  it("rejects a non-Postgres DATABASE_URL without echoing credentials", () => {
+    assert.throws(
+      () =>
+        loadEnv({ ...validEnv, DATABASE_URL: "mysql://u:db-password@h/db" }),
+      (err) => {
+        assert.match(err.message, /DATABASE_URL must start with postgres/);
+        assert.doesNotMatch(err.message, /db-password/);
+        return true;
+      },
+    );
+  });
+
+  it("validates PORT and defaults it to 3000", () => {
+    assert.equal(loadEnv({ ...validEnv, PORT: "8080" }).PORT, 8080);
+    assert.throws(() => loadEnv({ ...validEnv, PORT: "abc" }), /PORT/);
+    assert.throws(() => loadEnv({ ...validEnv, PORT: "70000" }), /PORT/);
+  });
+
+  it("requires https origins in production", () => {
+    assert.throws(
+      () => loadEnv({ ...validEnv, NODE_ENV: "production" }),
+      (err) => {
+        assert.match(err.message, /BETTER_AUTH_URL must use https/);
+        assert.match(err.message, /CLIENT_URL must use https/);
+        return true;
+      },
+    );
+
+    const config = loadEnv({
+      ...validEnv,
+      NODE_ENV: "production",
+      BETTER_AUTH_URL: "https://api.example.com",
+      CLIENT_URL: "https://app.example.com",
+    });
+    assert.equal(config.CLIENT_URL, "https://app.example.com");
+  });
+});
+
+describe("Better Auth configuration", () => {
+  it("uses validated env values for baseURL, secret and trusted origins", () => {
+    assert.equal(auth.options.baseURL, process.env.BETTER_AUTH_URL);
+    assert.equal(auth.options.secret, process.env.BETTER_AUTH_SECRET);
+    assert.deepEqual(auth.options.trustedOrigins, [process.env.CLIENT_URL]);
+  });
+
+  it("enables its built-in rate limiter in every environment", () => {
+    assert.equal(auth.options.rateLimit.enabled, true);
+  });
+
+  it("gives new users the 'user' role and only treats 'admin' as admin", () => {
+    const adminPlugin = auth.options.plugins.find((p) => p.id === "admin");
+
+    assert.equal(adminPlugin.options.defaultRole, "user");
+    assert.deepEqual(adminPlugin.options.adminRoles, ["admin"]);
+  });
+});

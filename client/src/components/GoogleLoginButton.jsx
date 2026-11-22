@@ -5,7 +5,9 @@ function GoogleLoginButton() {
   const handleGoogleLogin = async () => {
     await authClient.signIn.social({
       provider: "google",
-      callbackURL: "http://localhost:5173/dashboard",
+      // Absolute URL on this app's own origin; the backend only accepts it
+      // because CLIENT_URL lists the same origin as trusted.
+      callbackURL: `${window.location.origin}/home`,
     });
   };
 

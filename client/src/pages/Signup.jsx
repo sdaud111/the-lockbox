@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { authClient } from "../../lib/auth-client";
-import { useNavigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
+import { useAuth } from "../context/useAuth";
 import GoogleLoginButton from "../components/GoogleLoginButton";
 
 const styles = {
@@ -26,24 +27,25 @@ export default function Signup() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  // Sign-up signs the user in automatically; redirect once the session loads.
+  if (user) {
+    return <Navigate to="/home" replace />;
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const { data, error } = await authClient.signUp.email(
+    await authClient.signUp.email(
       {
         email, // user email address
         password, // user password -> min 8 characters by default
         name, // user display name
-        callbackURL: "/dashboard", // A URL to redirect to after the user verifies their email (optional)
       },
       {
-        onRequest: (ctx) => {
+        onRequest: () => {
           setLoading(true);
-        },
-        onSuccess: (ctx) => {
-          navigate("/dashboard", { replace: true });
         },
         onError: (ctx) => {
           setLoading(false);

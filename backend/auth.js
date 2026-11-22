@@ -1,11 +1,13 @@
+import { env } from "./config/env.js";
 import { betterAuth } from "better-auth/minimal";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "./db/index.js";
-import "dotenv/config";
 import { admin } from "better-auth/plugins";
 
 export const auth = betterAuth({
-  trustedOrigins: ["http://localhost:5173"],
+  baseURL: env.BETTER_AUTH_URL,
+  secret: env.BETTER_AUTH_SECRET,
+  trustedOrigins: [env.CLIENT_URL],
   database: drizzleAdapter(db, {
     provider: "pg",
   }),
@@ -14,9 +16,23 @@ export const auth = betterAuth({
   },
   socialProviders: {
     google: {
-      clientId: process.env.GOOGLE_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      clientId: env.GOOGLE_CLIENT_ID,
+      clientSecret: env.GOOGLE_CLIENT_SECRET,
     },
   },
-  plugins: [admin()],
+  // Better Auth's own limiter is off by default outside production; enable
+  // it everywhere so development behaves like production. Built-in rules are
+  // stricter for /sign-in, /sign-up, /change-password and /change-email
+  // (3 requests / 10 s). It identifies clients via X-Forwarded-For, so the
+  // express-rate-limit layer in app.js (socket IP) remains the main defence.
+  rateLimit: {
+    enabled: true,
+  },
+  plugins: [
+    admin({
+      // Explicit defaults: new users get "user"; only "admin" is privileged.
+      defaultRole: "user",
+      adminRoles: ["admin"],
+    }),
+  ],
 });

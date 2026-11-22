@@ -1,0 +1,89 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import Signup from "./Signup";
+import ProtectedRoute from "../routes/ProtectedRoute";
+import { useAuth } from "../context/useAuth";
+import { authClient } from "../../lib/auth-client";
+
+vi.mock("../context/useAuth", () => ({ useAuth: vi.fn() }));
+vi.mock("../../lib/auth-client", () => ({
+  authClient: { signUp: { email: vi.fn() }, signIn: { social: vi.fn() } },
+}));
+
+function tree() {
+  return (
+    <MemoryRouter initialEntries={["/signup"]}>
+      <Routes>
+        <Route path="/signup" element={<Signup />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="/home" element={<p>Private home</p>} />
+        </Route>
+        <Route path="*" element={<p>Not found</p>} />
+      </Routes>
+    </MemoryRouter>
+  );
+}
+
+async function fillAndSubmit(user) {
+  await user.type(screen.getByLabelText("Name"), "Alice");
+  await user.type(screen.getByLabelText("Email"), "alice@example.com");
+  await user.type(screen.getByLabelText("Password"), "correct-horse");
+  await user.click(screen.getByRole("button", { name: "Sign up" }));
+}
+
+describe("Signup", () => {
+  beforeEach(() => {
+    useAuth.mockReturnValue({ user: null, isPending: false });
+  });
+
+  it("redirects to /home (not /dashboard) once the new session loads", async () => {
+    authClient.signUp.email.mockImplementation(async (_body, options) => {
+      options.onRequest();
+      options.onSuccess?.();
+      return { data: {}, error: null };
+    });
+    const user = userEvent.setup();
+    const { rerender } = render(tree());
+
+    await fillAndSubmit(user);
+
+    const [body] = authClient.signUp.email.mock.calls[0];
+    expect(body).toEqual({
+      email: "alice@example.com",
+      password: "correct-horse",
+      name: "Alice",
+    });
+
+    // Sign-up auto signs in; simulate Better Auth's session refetch.
+    useAuth.mockReturnValue({ user: { id: "1" }, isPending: false });
+    rerender(tree());
+
+    expect(screen.getByText("Private home")).toBeTruthy();
+    expect(screen.queryByText("Not found")).toBeNull();
+  });
+
+  it("shows the error and stays on the signup page when sign-up fails", async () => {
+    authClient.signUp.email.mockImplementation(async (_body, options) => {
+      options.onRequest();
+      options.onError({ error: { message: "User already exists" } });
+      return { data: null, error: { message: "User already exists" } };
+    });
+    const user = userEvent.setup();
+    render(tree());
+
+    await fillAndSubmit(user);
+
+    expect(await screen.findByText("User already exists")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign up" })).toBeTruthy();
+  });
+
+  it("redirects a user who is already signed in to /home", () => {
+    useAuth.mockReturnValue({ user: { id: "1" }, isPending: false });
+
+    render(tree());
+
+    expect(screen.getByText("Private home")).toBeTruthy();
+  });
+});
