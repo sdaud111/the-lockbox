@@ -7,9 +7,7 @@ const styles = {
 export default function Faqs() {
   return (
     <div className={styles.page}>
-      <h1 className={styles.heading}>
-        Frequently Asked Questions
-      </h1>
+      <h1 className={styles.heading}>Frequently Asked Questions</h1>
 
       <p className={styles.text}>
         Frequently asked questions and answers will appear here.

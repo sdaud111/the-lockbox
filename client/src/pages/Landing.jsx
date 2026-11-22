@@ -11,8 +11,7 @@ import { FiShield, FiBook } from "react-icons/fi";
 const styles = {
   page: "relative isolate text-base text-white",
   content: "relative z-10",
-  home:
-    "flex flex-col items-center justify-start min-h-[125vh] scroll-mt-24 px-8 pb-8 pt-[18vh]",
+  home: "flex flex-col items-center justify-start min-h-[125vh] scroll-mt-24 px-8 pb-8 pt-[18vh]",
   heroContainer:
     "flex flex-col gap-6 justify-center items-center h-fit w-full lg:w-[50%] text-center",
   description: "px-4",
@@ -24,7 +23,7 @@ const styles = {
 const homeSection = navigationItems[0];
 
 const additionalSections = navigationItems.filter(
-  (item) => item.id !== homeSection.id
+  (item) => item.id !== homeSection.id,
 );
 
 export default function Landing() {
@@ -39,9 +38,7 @@ export default function Landing() {
           className={styles.home}
         >
           <div className={styles.heroContainer}>
-            <Tagline>
-              Zero-Knowledge Verification Architecture
-            </Tagline>
+            <Tagline>Zero-Knowledge Verification Architecture</Tagline>
 
             <HeroHeading>
               Built for Paranoia.
@@ -51,8 +48,8 @@ export default function Landing() {
 
             <div className={styles.description}>
               <NormalText>
-                Keep sensitive information protected, manage permissions
-                with ease, and share with confidence with Lockbox.
+                Keep sensitive information protected, manage permissions with
+                ease, and share with confidence with Lockbox.
               </NormalText>
             </div>
 

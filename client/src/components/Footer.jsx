@@ -1,8 +1,4 @@
-import {
-  FaMapMarkerAlt,
-  FaPhoneAlt,
-  FaEnvelope,
-} from "react-icons/fa";
+import { FaMapMarkerAlt, FaPhoneAlt, FaEnvelope } from "react-icons/fa";
 
 import BrandLogo from "./BrandLogo";
 import UnderlineLink from "./UnderlineLink";
@@ -21,8 +17,7 @@ const styles = {
   socialIcon: "text-lg",
   footer: "border-t border-white/10 bg-[#1c1c1e] text-white",
   container: "mx-auto max-w-[88rem] px-6 lg:px-12",
-  grid:
-    "grid grid-cols-1 gap-12 py-16 sm:grid-cols-2 lg:grid-cols-4",
+  grid: "grid grid-cols-1 gap-12 py-16 sm:grid-cols-2 lg:grid-cols-4",
   socialContainer: "mt-7 flex flex-wrap gap-3",
   socialButton:
     "flex h-11 w-11 items-center justify-center rounded-full border border-[#ffffff40] bg-transparent text-[#0d5d56] transition-colors duration-500 ease-linear hover:border-[#0d5d56] hover:bg-[#0d5d56] hover:text-white focus-visible:border-[#0d5d56] focus-visible:bg-[#0d5d56] focus-visible:text-white",
@@ -50,9 +45,7 @@ export default function Footer({
       key: "phone",
       icon: FaPhoneAlt,
       label: phone,
-      href: phone
-        ? `tel:${phone.replace(/[^\d+]/g, "")}`
-        : undefined,
+      href: phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : undefined,
     },
     {
       key: "email",
@@ -88,10 +81,7 @@ export default function Footer({
                     aria-label={platform.label}
                     className={styles.socialButton}
                   >
-                    <Icon
-                      aria-hidden="true"
-                      className={styles.socialIcon}
-                    />
+                    <Icon aria-hidden="true" className={styles.socialIcon} />
                   </Element>
                 );
               })}
@@ -99,19 +89,14 @@ export default function Footer({
           </div>
 
           <div>
-            <h3 className={styles.heading}>
-              {siteContent.contact.heading}
-            </h3>
+            <h3 className={styles.heading}>{siteContent.contact.heading}</h3>
 
             <ul className={styles.contactList}>
               {contactItems
                 .filter((item) => item.label)
                 .map(({ key, icon: Icon, label, href }) => (
                   <li key={key} className={styles.contactItem}>
-                    <Icon
-                      aria-hidden="true"
-                      className={styles.contactIcon}
-                    />
+                    <Icon aria-hidden="true" className={styles.contactIcon} />
 
                     {href ? (
                       <UnderlineLink
@@ -128,19 +113,13 @@ export default function Footer({
           </div>
 
           {footerGroups.map((group) => (
-            <nav
-              key={group.heading}
-              aria-label={`Footer ${group.heading}`}
-            >
+            <nav key={group.heading} aria-label={`Footer ${group.heading}`}>
               <h3 className={styles.heading}>{group.heading}</h3>
 
               <ul className={styles.linkList}>
                 {group.links.map((link) => (
                   <li key={link.href}>
-                    <UnderlineLink
-                      {...link}
-                      textClassName={styles.text}
-                    />
+                    <UnderlineLink {...link} textClassName={styles.text} />
                   </li>
                 ))}
               </ul>

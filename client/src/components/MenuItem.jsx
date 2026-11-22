@@ -1,6 +1,5 @@
 const styles = {
-  link:
-    "group flex cursor-pointer items-center justify-center rounded-xl px-4 py-2",
+  link: "group flex cursor-pointer items-center justify-center rounded-xl px-4 py-2",
   label: "relative whitespace-nowrap",
   underline:
     "absolute left-0 top-full mt-0 h-1 w-full rounded-full transition-colors duration-500 ease-linear group-hover:bg-[#0d5d56] group-focus-visible:bg-[#0d5d56]",

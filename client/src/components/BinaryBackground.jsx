@@ -15,7 +15,7 @@ export default function BinaryBackground({
 
     const pointer = { x: -1000, y: -1000 };
     const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
+      "(prefers-reduced-motion: reduce)",
     ).matches;
 
     let characters = [];
@@ -81,10 +81,8 @@ export default function BinaryBackground({
         const movement = reducedMotion ? 0 : influence * 14;
         const safeDistance = distance || 1;
 
-        const targetX =
-          character.originX + (dx / safeDistance) * movement;
-        const targetY =
-          character.originY + (dy / safeDistance) * movement;
+        const targetX = character.originX + (dx / safeDistance) * movement;
+        const targetY = character.originY + (dy / safeDistance) * movement;
 
         character.x += (targetX - character.x) * 0.08;
         character.y += (targetY - character.y) * 0.08;

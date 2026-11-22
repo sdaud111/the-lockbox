@@ -1,7 +1,5 @@
-import { createContext, useContext } from "react";
 import { authClient } from "../../lib/auth-client";
-
-const AuthContext = createContext(undefined);
+import { AuthContext } from "./useAuth";
 
 export function AuthProvider({ children }) {
   const { data: session, isPending } = authClient.useSession();
@@ -13,14 +11,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-
-  if (context === undefined) {
-    throw new Error("useAuth must be used inside AuthProvider");
-  }
-
-  return context;
 }

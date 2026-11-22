@@ -23,12 +23,12 @@ export default function Button({
     >
       {icon && (
         <span
-            aria-hidden="true"
-            className="inline-flex text-[1em] [&>svg]:h-[1em] [&>svg]:w-[1em]"
+          aria-hidden="true"
+          className="inline-flex text-[1em] [&>svg]:h-[1em] [&>svg]:w-[1em]"
         >
-            {icon}
+          {icon}
         </span>
-        )}
+      )}
       {children}
     </button>
   );

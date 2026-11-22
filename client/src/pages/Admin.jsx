@@ -8,9 +8,7 @@ export default function Admin() {
   return (
     <div className={styles.page}>
       <h1 className={styles.heading}>Admin</h1>
-      <p className={styles.text}>
-        Administration tools will appear here.
-      </p>
+      <p className={styles.text}>Administration tools will appear here.</p>
     </div>
   );
 }

@@ -8,38 +8,30 @@ The Lockbox is a university InfoSec semester project (spec: `docs/REQUIREMENTS.m
 
 ## 1. Current State (existing vs. planned)
 
-| Area | Status | Where |
-|---|---|---|
-| Email/password register + login (FR-01) | **Exists** (Better Auth, scrypt password hashing by default) | `backend/auth.js`, `client/src/pages/Login.jsx`, `Signup.jsx` |
-| Google OAuth (FR-01) | **Exists** | `backend/auth.js` `socialProviders.google`, `client/src/components/GoogleLoginButton.jsx` |
-| Sessions / logout (FR-02) | **Exists** (DB-backed cookie sessions) | `session` table, `SignoutButton.jsx`, `AuthContext.jsx` |
-| Admin role / RBAC (FR-13) | **Partial** — `admin()` plugin enabled, `authenticateAdmin` middleware, client `AdminRoute`; Admin page is a placeholder | `backend/middleware/authMiddleware.js`, `client/src/routes/AdminRoute.jsx` |
-| Profile management (FR-03) | **Not built** (Better Auth `updateUser` endpoint available but unused) | — |
-| App API routes | **None** — `backend/routes/`, `backend/controllers/` empty; only `/api/auth/*` mounted | `backend/app.js` (server start in `index.js`) |
-| Supabase Storage (FR-05) | **Client only** — `backend/config/supabase.js` exports service-role client, never imported | — |
-| Axios API client | **Exists, unused** (`baseURL /api`, `withCredentials`) | `client/lib/axios.js` |
-| Upload, files, sharing, links, revocation, integrity, audit, encryption (FR-04–FR-12) | **Not started** | — |
-| DB schema | Only Better Auth tables (`user`, `session`, `account`, `verification`) | `backend/db/schema.js`, `backend/drizzle/0000–0002` |
+| Area                                                                                  | Status                                                                                                                   | Where                                                                                     |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| Email/password register + login (FR-01)                                               | **Exists** (Better Auth, scrypt password hashing by default)                                                             | `backend/auth.js`, `client/src/pages/Login.jsx`, `Signup.jsx`                             |
+| Google OAuth (FR-01)                                                                  | **Exists**                                                                                                               | `backend/auth.js` `socialProviders.google`, `client/src/components/GoogleLoginButton.jsx` |
+| Sessions / logout (FR-02)                                                             | **Exists** (DB-backed cookie sessions)                                                                                   | `session` table, `SignoutButton.jsx`, `AuthContext.jsx`                                   |
+| Admin role / RBAC (FR-13)                                                             | **Partial** — `admin()` plugin enabled, `authenticateAdmin` middleware, client `AdminRoute`; Admin page is a placeholder | `backend/middleware/authMiddleware.js`, `client/src/routes/AdminRoute.jsx`                |
+| Profile management (FR-03)                                                            | **Not built** (Better Auth `updateUser` endpoint available but unused)                                                   | —                                                                                         |
+| App API routes                                                                        | **None** — `backend/routes/`, `backend/controllers/` empty; only `/api/auth/*` mounted                                   | `backend/app.js` (server start in `index.js`)                                             |
+| Supabase Storage (FR-05)                                                              | **Client only** — `backend/config/supabase.js` exports service-role client, never imported                               | —                                                                                         |
+| Axios API client                                                                      | **Exists, unused** (`baseURL /api`, `withCredentials`)                                                                   | `client/lib/axios.js`                                                                     |
+| Upload, files, sharing, links, revocation, integrity, audit, encryption (FR-04–FR-12) | **Not started**                                                                                                          | —                                                                                         |
+| DB schema                                                                             | Only Better Auth tables (`user`, `session`, `account`, `verification`)                                                   | `backend/db/schema.js`, `backend/drizzle/0000–0002`                                       |
 
 ## 2. Gaps and Security Concerns Found in Existing Code
 
 **Bugs**
+
 1. `Signup.jsx` and `GoogleLoginButton.jsx` redirect to `/dashboard`, which has no route → NotFound. Should be `/home`.
 2. `Login.jsx` never navigates on success (`callbackURL` only applies to email verification) — user stays on `/login`.
 3. `backend/config/supabase.js` reads `process.env` without importing `dotenv/config`; works only if something else loaded it first (fragile ESM import order).
 
-**Security gaps**
-4. No rate limiting configured. Better Auth's built-in limiter is only on by default in production → enable explicitly (`rateLimit: { enabled: true }`) and add limits on upload/link endpoints (§5.6).
-5. No security headers (CSP, `X-Content-Type-Options`, frame options) — needed before serving user files.
-6. No central error handler → Express default can leak stack traces (§5.6 "no sensitive info in errors").
-7. Origins/URLs hardcoded in 4 places (`app.js` CORS, `auth.js` trustedOrigins, `auth-client.js`, `axios.js`); `BETTER_AUTH_URL` env is set but code doesn't use it consistently. Blocks HTTPS deployment. Move to env (`CLIENT_URL`, `VITE_API_URL`).
-8. No email verification / password policy beyond default min 8 chars. Acceptable for scope; consider `maxPasswordLength` and documenting it.
-9. Client route guards (`ProtectedRoute`, `AdminRoute`) are UX only — every file/admin rule must be enforced server-side (§5.2). Noted for all new endpoints.
-10. `user.role` is nullable; rely on admin plugin `defaultRole: "user"` and treat null as non-admin (current check already does).
+**Security gaps** 4. No rate limiting configured. Better Auth's built-in limiter is only on by default in production → enable explicitly (`rateLimit: { enabled: true }`) and add limits on upload/link endpoints (§5.6). 5. No security headers (CSP, `X-Content-Type-Options`, frame options) — needed before serving user files. 6. No central error handler → Express default can leak stack traces (§5.6 "no sensitive info in errors"). 7. Origins/URLs hardcoded in 4 places (`app.js` CORS, `auth.js` trustedOrigins, `auth-client.js`, `axios.js`); `BETTER_AUTH_URL` env is set but code doesn't use it consistently. Blocks HTTPS deployment. Move to env (`CLIENT_URL`, `VITE_API_URL`). 8. No email verification / password policy beyond default min 8 chars. Acceptable for scope; consider `maxPasswordLength` and documenting it. 9. Client route guards (`ProtectedRoute`, `AdminRoute`) are UX only — every file/admin rule must be enforced server-side (§5.2). Noted for all new endpoints. 10. `user.role` is nullable; rely on admin plugin `defaultRole: "user"` and treat null as non-admin (current check already does).
 
-**Hygiene**
-11. `express-session` dependency is unused (Better Auth owns sessions) — remove to avoid confusion.
-12. Client has both `react-router` (v8) and `react-router-dom` (v7); code imports only `react-router-dom`. Pick one.
+**Hygiene** 11. `express-session` dependency is unused (Better Auth owns sessions) — remove to avoid confusion. 12. Client has both `react-router` (v8) and `react-router-dom` (v7); code imports only `react-router-dom`. Pick one.
 
 ## 3. Proposed Backend Structure
 
@@ -72,26 +64,26 @@ backend/
 
 All under `/api`, JSON, cookie session auth. Unauthorized access to a file returns **404** (not 403) to avoid revealing existence.
 
-| Method & path | Auth | Purpose (FR) |
-|---|---|---|
-| `/api/auth/*` | — | Better Auth: sign-up/in/out, Google, `update-user` (FR-01/02/03), admin plugin `admin/list-users`, `ban-user`, `set-role` (FR-13) |
-| `POST /api/files` | user | Upload (FR-04/05/11) |
-| `GET /api/files` | user | List own files (FR-06) |
-| `GET /api/files/shared-with-me` | user | Files shared to me (FR-07) |
-| `GET /api/files/:id` | owner/share | Metadata incl. SHA-256 |
-| `GET /api/files/:id/download` | owner/`download` share | Decrypt + verify + stream (FR-06/11) |
-| `GET /api/files/:id/preview` | owner/any share | Inline view for safe types (FR-08 "view") |
-| `POST /api/files/:id/verify` | owner | On-demand integrity check (FR-11) |
-| `DELETE /api/files/:id` | owner | Delete object + row (FR-06) |
-| `GET/POST /api/files/:id/shares` | owner | List / grant share by recipient email + permission + optional expiry (FR-07/08) |
-| `PATCH /api/shares/:id` | owner | Change permission/expiry (FR-08) |
-| `DELETE /api/shares/:id` | owner | Revoke (sets `revokedAt`) (FR-10) |
-| `GET/POST /api/files/:id/links` | owner | List / create expiring link (FR-09) |
-| `DELETE /api/links/:id` | owner | Disable link (FR-10) |
-| `GET /api/public/links/:token` | none, rate-limited | Link metadata |
-| `GET /api/public/links/:token/download` | none, rate-limited | Download via link |
-| `GET /api/audit-logs` | user | My activity (role §3.1) |
-| `GET /api/admin/audit-logs` | admin | All activity, filters (FR-12/13) |
+| Method & path                           | Auth                   | Purpose (FR)                                                                                                                      |
+| --------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/auth/*`                           | —                      | Better Auth: sign-up/in/out, Google, `update-user` (FR-01/02/03), admin plugin `admin/list-users`, `ban-user`, `set-role` (FR-13) |
+| `POST /api/files`                       | user                   | Upload (FR-04/05/11)                                                                                                              |
+| `GET /api/files`                        | user                   | List own files (FR-06)                                                                                                            |
+| `GET /api/files/shared-with-me`         | user                   | Files shared to me (FR-07)                                                                                                        |
+| `GET /api/files/:id`                    | owner/share            | Metadata incl. SHA-256                                                                                                            |
+| `GET /api/files/:id/download`           | owner/`download` share | Decrypt + verify + stream (FR-06/11)                                                                                              |
+| `GET /api/files/:id/preview`            | owner/any share        | Inline view for safe types (FR-08 "view")                                                                                         |
+| `POST /api/files/:id/verify`            | owner                  | On-demand integrity check (FR-11)                                                                                                 |
+| `DELETE /api/files/:id`                 | owner                  | Delete object + row (FR-06)                                                                                                       |
+| `GET/POST /api/files/:id/shares`        | owner                  | List / grant share by recipient email + permission + optional expiry (FR-07/08)                                                   |
+| `PATCH /api/shares/:id`                 | owner                  | Change permission/expiry (FR-08)                                                                                                  |
+| `DELETE /api/shares/:id`                | owner                  | Revoke (sets `revokedAt`) (FR-10)                                                                                                 |
+| `GET/POST /api/files/:id/links`         | owner                  | List / create expiring link (FR-09)                                                                                               |
+| `DELETE /api/links/:id`                 | owner                  | Disable link (FR-10)                                                                                                              |
+| `GET /api/public/links/:token`          | none, rate-limited     | Link metadata                                                                                                                     |
+| `GET /api/public/links/:token/download` | none, rate-limited     | Download via link                                                                                                                 |
+| `GET /api/audit-logs`                   | user                   | My activity (role §3.1)                                                                                                           |
+| `GET /api/admin/audit-logs`             | admin                  | All activity, filters (FR-12/13)                                                                                                  |
 
 ## 5. Database Entities (Drizzle, add to `backend/db/schema.js`)
 
@@ -133,13 +125,14 @@ Relationships: user 1–N files; file 1–N file_shares (N–1 recipient user); 
   - owner → `'owner'`
   - else an active share (`revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`) → its permission
   - else `null` → 404
-  Every file controller calls this; nothing trusts client-supplied ownership. Owner-only actions (delete, share, link) require `'owner'`.
+    Every file controller calls this; nothing trusts client-supplied ownership. Owner-only actions (delete, share, link) require `'owner'`.
 - **Admin:** `authenticateAdmin` for `/api/admin/*`; user management via Better Auth admin endpoints (already enabled, checks role server-side).
 - Better Auth `rateLimit` enabled with stricter rules for `/sign-in/*` and `/sign-up/*`.
 
 ## 7. Secure Upload / Download Pipeline
 
 **Upload** `POST /api/files`: `authenticate` → `uploadLimiter` → multer memory storage (`limits: { fileSize: 10 MB, files: 1 }`) →
+
 1. Validate: non-empty; extension in allowlist (e.g. pdf, png, jpg, txt, docx, xlsx, zip); detected magic-byte type (`file-type`) matches allowlist and extension; sanitize name (basename, strip control chars/path separators, ≤255 chars).
 2. `sha256 = SHA-256(plaintext)`.
 3. Encrypt (§8), producing ciphertext + params.
@@ -181,9 +174,10 @@ Files are buffered in memory; fine at a 10 MB cap. Streaming is unnecessary comp
 ## 11. File Integrity Verification
 
 Two complementary layers (good report material):
+
 1. **AES-GCM auth tag** — detects any modification of the stored ciphertext; decryption fails.
 2. **SHA-256 of plaintext** stored at upload — re-checked on every download and via `POST /api/files/:id/verify`; also shown in the UI so users can compare locally (`sha256sum`). Compare with `crypto.timingSafeEqual`.
-Failures → generic error to user, `INTEGRITY_FAILURE` audit event with details.
+   Failures → generic error to user, `INTEGRITY_FAILURE` audit event with details.
 
 ## 12. Audit Logging
 

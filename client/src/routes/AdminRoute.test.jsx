@@ -2,9 +2,9 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import AdminRoute from "./AdminRoute";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 
-vi.mock("../context/AuthContext", () => ({ useAuth: vi.fn() }));
+vi.mock("../context/useAuth", () => ({ useAuth: vi.fn() }));
 
 function LoginProbe() {
   const location = useLocation();
