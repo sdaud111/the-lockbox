@@ -1,0 +1,11 @@
+{
+  "name": "the-lockbox",
+  "private": true,
+  "scripts": {
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.79.0"
+  }
+}

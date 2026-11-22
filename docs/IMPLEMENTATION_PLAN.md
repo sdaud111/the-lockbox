@@ -1,0 +1,200 @@
+# The Lockbox – Implementation Plan
+
+Phased plan derived from `docs/REQUIREMENTS.md` (FR-xx, §5.x) and `docs/ARCHITECTURE.md` (§ references below). Each phase should leave the app in a working, demonstrable state.
+
+## Current Status
+
+| Functionality | Status |
+|---|---|
+| Email/password registration and login (FR-01) | ✅ Implemented (Better Auth, hashed passwords) |
+| Google OAuth (FR-01) | ✅ Implemented |
+| Sessions and logout (FR-02) | ✅ Implemented (DB-backed cookie sessions) |
+| Admin role, `authenticate` / `authenticateAdmin` middleware, client `ProtectedRoute` / `AdminRoute` (FR-13) | 🟡 Partial: no admin features yet, Admin page is a placeholder |
+| Supabase client (`backend/config/supabase.js`), axios client (`client/lib/axios.js`) | 🟡 Created but unused |
+| Profile management (FR-03) | ⬜ Pending |
+| Upload, validation, encrypted storage (FR-04, FR-05) | ⬜ Pending |
+| File list / download / delete (FR-06) | ⬜ Pending |
+| Sharing, permissions, links, revocation (FR-07 to FR-10) | ⬜ Pending |
+| Integrity verification (FR-11) | ⬜ Pending |
+| Audit logging (FR-12) | ⬜ Pending |
+| Rate limiting, security headers, error handling (§5.6) | ⬜ Pending |
+| Approved deps `multer`, `helmet`, `express-rate-limit`, `file-type` | ⬜ Not installed |
+| Formatting (Oxfmt) and automated tests (Vitest, `node:test` + Supertest) | ✅ Implemented (Phase T) |
+
+## Phase Dependencies
+
+```
+Phase T (tooling: formatting + test setup)  ✅ done
+   └─> Phase 0 (fixes + security baseline)
+   └─> Phase 1 (audit logging)
+          └─> Phase 2 (encrypted upload + storage)
+                 └─> Phase 3 (file management + integrity)
+                        ├─> Phase 4 (user sharing) ─> Phase 5 (share links)
+                        └─> Phase 6 (profile, admin, activity views)  [needs Phase 1 data; can run parallel to 4–5]
+                                                    └─> Phase 7 (hardening + final verification)
+```
+
+---
+
+## Phase T: Tooling – Formatting and Automated Testing ✅ Complete
+
+**Why first:** every later phase must ship with tests and pass formatting checks, so the harness has to exist before feature work.
+
+**Root:** `package.json` with `oxfmt` and `format` / `format:check` scripts; shared `.oxfmtrc.json` (80 columns, double quotes, semicolons, trailing commas; ignores `dist`, `coverage`, `backend/drizzle`, env files; lock files and `node_modules` are ignored by Oxfmt automatically). Existing files were intentionally not reformatted.
+
+**Backend:** `supertest` dev dependency; `npm test` runs `node:test` with `tests/setup.js` preloaded (dummy env vars so tests never reach real Postgres, Google or Supabase). Express app moved to `app.js` (exported, no `listen`); `index.js` only starts the server. No behavior change.
+
+**Frontend:** `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/dom`, `@testing-library/user-event`; `vitest.config.js` merges `vite.config.js`; `npm test` / `npm run test:watch`.
+
+**Initial tests:** `authenticate` / `authenticateAdmin` (401, 403, success, cookie forwarding, fail-closed on lookup errors), CORS policy and Better Auth mounting; `ProtectedRoute`, `AdminRoute`, `AuthContext`, `SignoutButton`, `ThemeToggle`.
+
+**Verify:** `npm test` passes in `backend/` (12 tests) and `client/` (16 tests).
+
+**Applies to every later phase:** each phase's "Verify" checks should be turned into automated tests where practical (backend endpoints via Supertest with `auth.api.getSession` and storage/DB access mocked; client components via React Testing Library). Before a phase is considered done: tests added/updated and passing, `client` lint clean for touched files, and changed files pass `npx oxfmt --check`.
+
+---
+
+## Phase 0: Bug Fixes and Security Baseline
+
+**Why first:** existing auth flows are broken and the backend lacks basic protections every later endpoint depends on.
+
+**Backend**
+- `config/env.js`: load `dotenv/config` and validate required env vars at startup (fail fast). Import it first in `app.js`; fixes the `supabase.js` env-loading order issue.
+- Replace hardcoded origins with `CLIENT_URL` (CORS in `app.js`, `trustedOrigins` in `auth.js`); use `BETTER_AUTH_URL` as Better Auth `baseURL`.
+- Install `helmet`, `express-rate-limit`. Middleware order: `helmet` → `cors` → Better Auth handler → `express.json({ limit: "100kb" })` → routers → `errorHandler`.
+- `middleware/errorHandler.js`: log details server-side; return generic messages to clients.
+- Better Auth: `rateLimit: { enabled: true }` with stricter limits on sign-in/sign-up; admin plugin `defaultRole: "user"`.
+- Remove unused `express-session` dependency.
+
+**Frontend**
+- `Signup.jsx`, `GoogleLoginButton.jsx`: redirect to `/home` instead of the non-existent `/dashboard`.
+- `Login.jsx`: navigate to `from` on successful login.
+- Use `VITE_API_URL` in `lib/auth-client.js` and `lib/axios.js`.
+- Remove duplicate `react-router` package (code only imports `react-router-dom`).
+
+**Database:** none.
+
+**Verify:** signup, email login and Google login each land on `/home`; logout returns to `/login`; repeated bad logins return 429; response headers include helmet defaults; a thrown error returns a generic message with no stack trace; backend refuses to start with a missing env var.
+
+---
+
+## Phase 1: Audit Logging Foundation (FR-12)
+
+**Why now:** every later phase records events; building the logger first avoids retrofitting.
+
+**Database:** `audit_logs` table and `audit_action` enum (ARCHITECTURE §5, §12). Run `npm run generate` and `npm run migrate`.
+
+**Backend**
+- `services/audit.service.js`: `logEvent(req, action, { resourceType, resourceId, success, details })`; captures actor, IP, user agent; swallows its own errors.
+- Better Auth `hooks.after` to record sign-up, sign-in (success and failure) and sign-out.
+
+**Frontend:** none yet (views come in Phase 6).
+
+**Verify:** sign in, fail a sign-in, sign out → three rows in `audit_logs`; no passwords or tokens in `details`.
+
+---
+
+## Phase 2: Encrypted Upload and Storage (FR-04, FR-05, FR-11 hashing, §5.3–5.5)
+
+**Prerequisites (manual):** create a private Supabase bucket (no public access, no anon policies); generate a 32-byte base64 `FILE_ENCRYPTION_KEY` and add it to `backend/.env` along with the bucket name.
+
+**Database:** `files` table (ARCHITECTURE §5): metadata, `storage_path`, `sha256`, file IV/tag, wrapped key + IV/tag.
+
+**Backend**
+- Install `multer`, `file-type`.
+- `services/crypto.service.js`: `encryptFile`, `decryptFile`, `sha256`, key wrap/unwrap with AES-256-GCM via `node:crypto` (envelope encryption, ARCHITECTURE §8).
+- `services/storage.service.js`: `putObject`, `getObject`, `deleteObject` (only module that imports `config/supabase.js`).
+- `middleware/upload.js`: multer memory storage, 10 MB limit, 1 file.
+- `POST /api/files`: validate (size, extension allowlist, magic-byte MIME match, sanitized filename) → hash → encrypt → upload as `<ownerId>/<fileId>.enc` → insert row (delete object if insert fails) → audit `FILE_UPLOAD` / `FILE_UPLOAD_REJECTED`. Upload rate limiter.
+
+**Frontend:** upload form on `Home` using `lib/axios.js` (multipart), showing validation errors and the resulting SHA-256.
+
+**Verify:** valid PDF uploads, and the object downloaded from the Supabase dashboard is unreadable ciphertext; oversized file and `.exe` renamed to `.pdf` are rejected and logged; DB row contains no plaintext key.
+
+---
+
+## Phase 3: File Management and Integrity Verification (FR-06, FR-11)
+
+**Depends on:** Phase 2.
+
+**Backend**
+- `services/access.service.js`: `getFileAccess(userId, fileId)`. In this phase it returns only `'owner'` or `null`; Phase 4 extends it.
+- `GET /api/files`, `GET /api/files/:id`, `GET /api/files/:id/download`, `DELETE /api/files/:id`, `POST /api/files/:id/verify`.
+- Download pipeline: fetch → unwrap key → decrypt (GCM tag check) → recompute SHA-256 and compare with `timingSafeEqual` → send with safe `Content-Disposition`, `nosniff`, `no-store`. On failure log `INTEGRITY_FAILURE`.
+- Delete removes the storage object and the row; audit `FILE_DELETE`.
+- Non-owner and unknown IDs both return 404; validate IDs as UUIDs.
+
+**Frontend:** `Home` becomes the file dashboard: file list (name, size, date, hash), download, delete with confirmation, "verify integrity" action.
+
+**Verify:** downloaded file's `sha256sum` matches the hash shown in the UI; another user requesting the file ID gets 404; tamper test (modify the stored object or the `sha256` column) produces an integrity error and an audit row; deleted file disappears from both storage and DB.
+
+---
+
+## Phase 4: User-to-User Sharing and Permissions (FR-07, FR-08, FR-10)
+
+**Depends on:** Phase 3 (`access.service`, download pipeline).
+
+**Database:** `file_shares` table with `permission` enum (`view`, `download`), `expires_at`, `revoked_at`, unique `(file_id, shared_with_user_id)`.
+
+**Backend**
+- Extend `getFileAccess` to honor active (non-revoked, non-expired) shares.
+- `GET/POST /api/files/:id/shares`, `PATCH /api/shares/:id`, `DELETE /api/shares/:id` (soft revoke). Owner-only.
+- `GET /api/files/shared-with-me`.
+- `GET /api/files/:id/preview`: inline disposition for images, PDF and plain text only, with sandbox CSP.
+- Recipient lookup by email returns a generic response to limit account enumeration; block sharing with self.
+- Audit `SHARE_CREATE`, `SHARE_UPDATE`, `SHARE_REVOKE`, `FILE_PREVIEW`.
+
+**Frontend:** share dialog per file (recipient email, permission, optional expiry, list of current shares with revoke and edit); "Shared with me" section on `Home`.
+
+**Verify:** user B with `view` can preview but gets 404 on download; upgrade to `download` works; revoke and expiry both remove access immediately.
+
+---
+
+## Phase 5: Expiring Share Links (FR-09, FR-10)
+
+**Depends on:** Phase 4 (permission model and preview endpoint).
+
+**Database:** `share_links` table storing only the SHA-256 `token_hash`, plus `permission`, required `expires_at`, `revoked_at`, `access_count`.
+
+**Backend**
+- `GET/POST /api/files/:id/links`, `DELETE /api/links/:id` (owner only). Token = 32 random bytes (base64url), returned once. Expiry presets: 1 h, 24 h, 7 d.
+- Public `GET /api/public/links/:token` and `/download`: hash the token, check revoked/expired, reuse the Phase 3 download pipeline. Strict rate limiter.
+- Audit `LINK_CREATE`, `LINK_ACCESS`, `LINK_REVOKE`.
+
+**Frontend:** link management in the share dialog (create, copy, revoke); public page `/s/:token` outside `ProtectedRoute`.
+
+**Verify:** link works in a logged-out browser before expiry and fails after expiry or revoke; DB holds only the token hash; a burst of requests gets 429.
+
+---
+
+## Phase 6: Profile, Admin and Activity Views (FR-03, FR-12, FR-13)
+
+**Depends on:** Phase 1 (audit data). Can be built alongside Phases 4–5.
+
+**Backend**
+- `GET /api/audit-logs` (own events, paginated).
+- `GET /api/admin/audit-logs` behind `authenticateAdmin` (filter by user, action, date range; paginated).
+- User management reuses Better Auth admin endpoints (`listUsers`, `setRole`, `banUser`); log role changes and bans via hooks.
+
+**Frontend**
+- `Profile` page: view and edit name via `authClient.updateUser`; change password for email accounts.
+- `Activity` page for the user's own events.
+- `Admin` page: user table (role change, ban or unban) and audit log table with filters.
+
+**Verify:** non-admin receives 403 from `/api/admin/*` and is redirected away from `/admin`; admin role change appears in the audit log; users see only their own events.
+
+---
+
+## Phase 7: Hardening and Final Verification
+
+**Depends on:** all previous phases.
+
+- Walk through REQUIREMENTS §5 point by point and confirm each item is covered.
+- Review error responses for leaked details, and check every file route calls `getFileAccess`.
+- Deploy behind HTTPS (hosting platform TLS) with `BETTER_AUTH_URL` and `CLIENT_URL` set to https URLs so cookies are `Secure`.
+- Document known limitations for the report: master key stored in env (no KMS), "view" permission is not DRM, losing `FILE_ENCRYPTION_KEY` makes files unrecoverable, in-memory uploads capped at 10 MB.
+- Run `npm test` in both packages, `npm run lint` in `client/`, `npm run format:check` at the root (after a one-time full reformat), and the manual checklist from Phases 0–6.
+
+## Testing Approach
+
+Automated tests are set up in Phase T: `node:test` + Supertest in `backend/`, Vitest + React Testing Library in `client/`. Tests mock Better Auth sessions, the database and Supabase; they must never use production services. Checks that need real infrastructure (ciphertext visible in the Supabase dashboard, OAuth round-trip, HTTPS cookies) remain manual and are listed in each phase's "Verify" section.
