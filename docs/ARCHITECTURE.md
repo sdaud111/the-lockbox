@@ -2,36 +2,50 @@
 
 ## Context
 
-The Lockbox is a university InfoSec semester project (spec: `docs/REQUIREMENTS.md`, FR-01…FR-13 + §5 security requirements). Today only the auth scaffolding and marketing pages exist. This document maps what exists vs. what's required, flags gaps/security issues, and proposes a simple, defensible architecture for the remaining work: encrypted file storage, sharing, integrity checks, and audit logging. No files were modified during analysis.
+The Lockbox is a university InfoSec semester project (spec: `docs/REQUIREMENTS.md`, FR-01…FR-13 + §5 security requirements). Auth scaffolding, marketing pages, tooling/tests (Phase T), the security baseline (Phase 0), and the `audit_logs` schema + `audit.service.js` (Phase 1, partial) are in place. File storage, encryption, sharing, links, admin/activity views, and Better Auth audit hooks remain planned. This document tracks what exists vs. what's required, flags gaps/security issues, and defines the architecture for the remaining work.
 
 ---
 
 ## 1. Current State (existing vs. planned)
 
-| Area                                                                                  | Status                                                                                                                   | Where                                                                                     |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| Email/password register + login (FR-01)                                               | **Exists** (Better Auth, scrypt password hashing by default)                                                             | `backend/auth.js`, `client/src/pages/Login.jsx`, `Signup.jsx`                             |
-| Google OAuth (FR-01)                                                                  | **Exists**                                                                                                               | `backend/auth.js` `socialProviders.google`, `client/src/components/GoogleLoginButton.jsx` |
-| Sessions / logout (FR-02)                                                             | **Exists** (DB-backed cookie sessions)                                                                                   | `session` table, `SignoutButton.jsx`, `AuthContext.jsx`                                   |
-| Admin role / RBAC (FR-13)                                                             | **Partial** — `admin()` plugin enabled, `authenticateAdmin` middleware, client `AdminRoute`; Admin page is a placeholder | `backend/middleware/authMiddleware.js`, `client/src/routes/AdminRoute.jsx`                |
-| Profile management (FR-03)                                                            | **Not built** (Better Auth `updateUser` endpoint available but unused)                                                   | —                                                                                         |
-| App API routes                                                                        | **None** — `backend/routes/`, `backend/controllers/` empty; only `/api/auth/*` mounted                                   | `backend/app.js` (server start in `index.js`)                                             |
-| Supabase Storage (FR-05)                                                              | **Client only** — `backend/config/supabase.js` exports service-role client, never imported                               | —                                                                                         |
-| Axios API client                                                                      | **Exists, unused** (`baseURL /api`, `withCredentials`)                                                                   | `client/lib/axios.js`                                                                     |
-| Upload, files, sharing, links, revocation, integrity, audit, encryption (FR-04–FR-12) | **Not started**                                                                                                          | —                                                                                         |
-| DB schema                                                                             | Only Better Auth tables (`user`, `session`, `account`, `verification`)                                                   | `backend/db/schema.js`, `backend/drizzle/0000–0002`                                       |
+| Area                                                                           | Status                                                                                                                                                               | Where                                                                                     |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Email/password register + login (FR-01)                                        | **Exists** (Better Auth, scrypt password hashing by default)                                                                                                         | `backend/auth.js`, `client/src/pages/Login.jsx`, `Signup.jsx`                             |
+| Google OAuth (FR-01)                                                           | **Exists**                                                                                                                                                           | `backend/auth.js` `socialProviders.google`, `client/src/components/GoogleLoginButton.jsx` |
+| Sessions / logout (FR-02)                                                      | **Exists** (DB-backed cookie sessions)                                                                                                                               | `session` table, `SignoutButton.jsx`, `AuthContext.jsx`                                   |
+| Admin role / RBAC (FR-13)                                                      | **Partial** — `admin()` plugin enabled, `authenticateAdmin` middleware, client `AdminRoute`; Admin page is a placeholder                                             | `backend/middleware/authMiddleware.js`, `client/src/routes/AdminRoute.jsx`                |
+| Profile management (FR-03)                                                     | **Not built** (Better Auth `updateUser` endpoint available but unused)                                                                                               | —                                                                                         |
+| App API routes                                                                 | **None** — `backend/routes/`, `backend/controllers/` empty; only `/api/auth/*` mounted                                                                               | `backend/app.js` (server start in `index.js`)                                             |
+| Supabase Storage (FR-05)                                                       | **Client only** — `backend/config/supabase.js` exports service-role client, never imported                                                                           | —                                                                                         |
+| Axios API client                                                               | **Exists, unused** (`baseURL /api`, `withCredentials`)                                                                                                               | `client/lib/axios.js`                                                                     |
+| Security baseline (§5.6)                                                       | **Exists** — `helmet`, `express-rate-limit` (auth + `/api`), Better Auth `rateLimit` + `forwardTrustedClientIp`, central `errorHandler` + `notFound`, env validation | `backend/config/env.js`, `backend/middleware/`, `client/lib/env.js`                       |
+| Formatting & automated tests                                                   | **Exists** — Oxfmt (root), `node:test` + Supertest (`backend/tests/`), Vitest + React Testing Library                                                                | `package.json`, `backend/tests/`, `client/src/**/*.test.jsx`, `client/lib/*.test.js`      |
+| Audit logging (FR-12)                                                          | **Partial** — `audit_logs` table + `audit_action` enum + `logEvent` service; Better Auth hooks and API/UI views pending                                              | `backend/db/schema.js`, `backend/services/audit.service.js`                               |
+| Upload, files, sharing, links, revocation, integrity, encryption (FR-04–FR-11) | **Not started**                                                                                                                                                      | —                                                                                         |
+| DB schema                                                                      | Better Auth tables (`user`, `session`, `account`, `verification`) plus `audit_logs`                                                                                  | `backend/db/schema.js`, `backend/drizzle/0000–0003`                                       |
 
 ## 2. Gaps and Security Concerns Found in Existing Code
 
-**Bugs**
+**Bugs (fixed in Phase 0)**
 
-1. `Signup.jsx` and `GoogleLoginButton.jsx` redirect to `/dashboard`, which has no route → NotFound. Should be `/home`.
-2. `Login.jsx` never navigates on success (`callbackURL` only applies to email verification) — user stays on `/login`.
-3. `backend/config/supabase.js` reads `process.env` without importing `dotenv/config`; works only if something else loaded it first (fragile ESM import order).
+1. ~~`Signup.jsx` and `GoogleLoginButton.jsx` redirect to `/dashboard`~~ — **Fixed in Phase 0**: both now redirect to `/home`.
+2. ~~`Login.jsx` never navigates on success~~ — **Fixed in Phase 0**: navigates declaratively to validated `from` path (default `/home`) once `useAuth()` reports a user.
+3. ~~`backend/config/supabase.js` reads `process.env` without importing `dotenv/config`~~ — **Fixed in Phase 0**: `backend/config/env.js` loads `dotenv/config`, validates all required env vars at startup, and is imported by `app.js` and `supabase.js`.
 
-**Security gaps** 4. No rate limiting configured. Better Auth's built-in limiter is only on by default in production → enable explicitly (`rateLimit: { enabled: true }`) and add limits on upload/link endpoints (§5.6). 5. No security headers (CSP, `X-Content-Type-Options`, frame options) — needed before serving user files. 6. No central error handler → Express default can leak stack traces (§5.6 "no sensitive info in errors"). 7. Origins/URLs hardcoded in 4 places (`app.js` CORS, `auth.js` trustedOrigins, `auth-client.js`, `axios.js`); `BETTER_AUTH_URL` env is set but code doesn't use it consistently. Blocks HTTPS deployment. Move to env (`CLIENT_URL`, `VITE_API_URL`). 8. No email verification / password policy beyond default min 8 chars. Acceptable for scope; consider `maxPasswordLength` and documenting it. 9. Client route guards (`ProtectedRoute`, `AdminRoute`) are UX only — every file/admin rule must be enforced server-side (§5.2). Noted for all new endpoints. 10. `user.role` is nullable; rely on admin plugin `defaultRole: "user"` and treat null as non-admin (current check already does).
+**Security gaps**
 
-**Hygiene** 11. `express-session` dependency is unused (Better Auth owns sessions) — remove to avoid confusion. 12. Client has both `react-router` (v8) and `react-router-dom` (v7); code imports only `react-router-dom`. Pick one.
+4. ~~No rate limiting configured.~~ **Fixed in Phase 0** for auth and general API routes (`rateLimit: { enabled: true }` in Better Auth, `forwardTrustedClientIp`, and `express-rate-limit` on auth and `/api` paths); dedicated upload and public-link limiters remain to be added in Phases 2 and 5 (§5.6).
+5. ~~No security headers~~ — **Fixed in Phase 0**: `helmet` is mounted in `app.js` (upload/preview CSP refinements remain for Phases 2 and 4).
+6. ~~No central error handler~~ — **Fixed in Phase 0**: `middleware/errorHandler.js` and `notFound` return generic error responses while logging 5xx details server-side.
+7. ~~Origins/URLs hardcoded in 4 places~~ — **Fixed in Phase 0**: moved to validated env (`CLIENT_URL`, `BETTER_AUTH_URL`, `VITE_API_URL`).
+8. **Open (accepted for scope):** No email verification / password policy beyond default min 8 chars. Acceptable for scope; consider `maxPasswordLength` and documenting it.
+9. **Ongoing design rule:** Client route guards (`ProtectedRoute`, `AdminRoute`) are UX only — every file/admin rule must be enforced server-side (§5.2) on all new endpoints.
+10. **Handled via config:** `user.role` is nullable; rely on admin plugin `defaultRole: "user"` and treat null as non-admin (`authenticateAdmin` already checks `=== "admin"`).
+
+**Hygiene**
+
+11. ~~`express-session` dependency is unused~~ — **Fixed in Phase 0**: removed.
+12. **Open (deferred to Phase 7):** Client has both `react-router` (v8) and `react-router-dom` (v7); code imports only `react-router-dom`. Remove the duplicate.
 
 ## 3. Proposed Backend Structure
 
@@ -39,26 +53,26 @@ Keep the existing flat Express layout; add thin layers so security logic lives i
 
 ```
 backend/
-  app.js                   # app setup: helmet, cors, auth handler, json, routers, errorHandler
+  app.js                   # app setup: helmet, cors, rate limits, auth handler, json, routers, errorHandler
   index.js                 # imports app, calls listen()
-  auth.js                  # Better Auth (+ rateLimit, hooks for audit)
-  config/  env.js (validate required env at startup), supabase.js
-  db/      index.js, schema.js (+ new tables)
+  auth.js                  # Better Auth (+ rateLimit, admin plugin; hooks for audit pending)
+  config/  env.js (done: validate required env at startup), supabase.js
+  db/      index.js, schema.js (user/session/account/verification + audit_logs done; file/share tables planned)
   middleware/
-    authMiddleware.js      # existing authenticate / authenticateAdmin  (reuse)
-    upload.js              # multer memoryStorage + limits
-    rateLimit.js           # per-route limiters
-    errorHandler.js        # generic messages, log details server-side
+    authMiddleware.js      # existing authenticate / authenticateAdmin (reuse)
+    upload.js              # planned (Phase 2): multer memoryStorage + limits
+    rateLimit.js           # done (auth + /api limiters); upload/link limiters planned
+    errorHandler.js        # done: generic messages, log details server-side (+ notFound)
   services/
-    crypto.service.js      # AES-256-GCM encrypt/decrypt, key wrap, SHA-256
-    storage.service.js     # Supabase put/get/delete (only file touching Supabase)
-    access.service.js      # getFileAccess(userId, fileId) → 'owner'|'download'|'view'|null
-    audit.service.js       # logEvent(req, action, {...})
+    crypto.service.js      # planned (Phase 2): AES-256-GCM encrypt/decrypt, key wrap, SHA-256
+    storage.service.js     # planned (Phase 2): Supabase put/get/delete (only file touching Supabase)
+    access.service.js      # planned (Phase 3–4): getFileAccess(userId, fileId) → 'owner'|'download'|'view'|null
+    audit.service.js       # done (Phase 1): logEvent(req, action, {...}) + sanitizeDetails
   controllers/  files, shares, links, audit, admin
   routes/       files.routes.js, shares.routes.js, links.routes.js, audit.routes.js, admin.routes.js
 ```
 
-**New dependencies (need your approval per CLAUDE.md):** `multer` (multipart parsing), `helmet` (headers), `express-rate-limit` (non-auth endpoints), `file-type` (magic-byte MIME detection). Crypto uses Node's built-in `node:crypto` — no library.
+**Approved dependencies (per `AGENTS.md`):** `helmet` and `express-rate-limit` are **installed**; `multer` (multipart parsing) and `file-type` (magic-byte MIME detection) are approved and **not yet installed** (planned for Phase 2). Crypto uses Node's built-in `node:crypto` — no library.
 
 ## 4. API Design
 
@@ -110,10 +124,10 @@ share_links
   permission enum('view','download'), expires_at NOT NULL, revoked_at nullable,
   access_count integer default 0, created_at
 
-audit_logs
+audit_logs  (implemented in backend/db/schema.js, migration 0003)
   id uuid PK, actor_user_id → user (SET NULL), action pgEnum, resource_type text, resource_id text (no FK — survives deletes)
-  success boolean, ip_address text, user_agent text, details jsonb, created_at
-  INDEX(actor_user_id), INDEX(created_at)
+  success boolean, ip_address text, user_agent text, details jsonb, created_at timestamptz
+  INDEX(actor_user_id, created_at), INDEX(created_at), INDEX(action)
 ```
 
 Relationships: user 1–N files; file 1–N file_shares (N–1 recipient user); file 1–N share_links; user 1–N audit_logs. Migrations via existing `npm run generate` / `npm run migrate`.
@@ -181,15 +195,15 @@ Two complementary layers (good report material):
 
 ## 12. Audit Logging
 
-- `audit.service.logEvent(req, action, { resourceType, resourceId, success, details })` captures actor, IP, user agent, timestamp. Logging failures are caught and printed — never break the user request.
+- `audit.service.logEvent(req, action, { resourceType, resourceId, success, details, actorUserId })` is implemented (`backend/services/audit.service.js`); it captures actor, `req.ip`, user agent, timestamp, and redacts sensitive `details` keys and binary data via `sanitizeDetails`. Logging failures are caught and printed — never break the user request.
 - **Actions:** `AUTH_SIGN_IN`, `AUTH_SIGN_IN_FAILED`, `AUTH_SIGN_OUT`, `AUTH_SIGN_UP`, `FILE_UPLOAD`, `FILE_UPLOAD_REJECTED`, `FILE_DOWNLOAD`, `FILE_PREVIEW`, `FILE_DELETE`, `SHARE_CREATE`, `SHARE_UPDATE`, `SHARE_REVOKE`, `LINK_CREATE`, `LINK_ACCESS`, `LINK_REVOKE`, `INTEGRITY_FAILURE`, `ACCESS_DENIED`, `ADMIN_ROLE_CHANGE`, `ADMIN_BAN_USER`.
-- Auth events via Better Auth `hooks.after` (match `ctx.path` for sign-in/sign-up/sign-out, admin actions) or `databaseHooks.session.create.after`.
+- Auth events via Better Auth `hooks.after` (match `ctx.path` for sign-in/sign-up/sign-out, admin actions) or `databaseHooks.session.create.after` — **pending**.
 - Never log passwords, tokens, keys, or file contents. Append-only: no update/delete endpoints.
 - Users see their own events; admins see all with filters (user, action, date) and pagination.
 
 ## 13. Cross-cutting Middleware (in `app.js` order)
 
-`helmet()` → `cors({ origin: CLIENT_URL, credentials: true })` → Better Auth handler (must stay before `express.json()`) → `express.json({ limit: '100kb' })` → routers → `errorHandler`. Validate IDs as UUIDs and body fields (permission enum, expiry preset, email format) in controllers with small hand-written checks — no validation library needed. Deployment: host behind HTTPS (platform TLS); Better Auth marks cookies `Secure` when `BETTER_AUTH_URL` is https.
+`helmet()` → `cors({ origin: env.CLIENT_URL, credentials: true })` → auth rate limiter on `AUTH_RATE_LIMITED_PATHS` → `forwardTrustedClientIp` on `/api/auth` → Better Auth handler (must stay before `express.json()`) → `/api` rate limiter → `express.json({ limit: "100kb" })` → routers → `notFound` → `errorHandler`. Validate IDs as UUIDs and body fields (permission enum, expiry preset, email format) in controllers with small hand-written checks — no validation library needed. Deployment: host behind HTTPS (platform TLS); Better Auth marks cookies `Secure` when `BETTER_AUTH_URL` is https.
 
 ## 14. Frontend Additions (brief)
 
@@ -215,4 +229,4 @@ Two complementary layers (good report material):
   - User B accessing User A's file id → 404; after share (view) → preview ok, download 404; after revoke → 404.
   - Link: works before expiry, fails after expiry or revoke; DB holds only the token hash.
   - Non-admin calling `/api/admin/audit-logs` → 403; repeated failed logins → 429.
-- No automated test framework exists; adding one is optional and would be a new dependency to discuss.
+- Automated tests: `cd backend && npm test` (`node:test` + Supertest, mocked auth/DB/storage) and `cd client && npm test` (Vitest + React Testing Library + jsdom); root formatting check via `npm run format:check`.

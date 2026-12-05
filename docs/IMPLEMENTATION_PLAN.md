@@ -26,7 +26,7 @@ Phased plan derived from `docs/REQUIREMENTS.md` (FR-xx, §5.x) and `docs/ARCHITE
 ```
 Phase T (tooling: formatting + test setup)  ✅ done
    └─> Phase 0 (fixes + security baseline)  ✅ done
-   └─> Phase 1 (audit logging)
+   └─> Phase 1 (audit logging)  🟡 in progress (schema + service done; auth hooks pending)
           └─> Phase 2 (encrypted upload + storage)
                  └─> Phase 3 (file management + integrity)
                         ├─> Phase 4 (user sharing) ─> Phase 5 (share links)
@@ -63,7 +63,7 @@ Phase T (tooling: formatting + test setup)  ✅ done
 **Backend**
 
 - ✅ `config/env.js`: load `dotenv/config` and validate required env vars at startup (fail fast). Import it first in `app.js`; fixes the `supabase.js` env-loading order issue. Validates all required vars (Postgres URL scheme, secret ≥ 32 chars, http(s) origins, optional `PORT`; https required when `NODE_ENV=production`), reports all problems at once without echoing secrets; `auth.js`, `db/index.js`, `config/supabase.js`, `index.js` read from it. Tests: `tests/env.test.js`.
-- ✅ Replace hardcoded origins with `CLIENT_URL` (CORS in `app.js`, `trustedOrigins` in `auth.js`); use `BETTER_AUTH_URL` as Better Auth `baseURL`. Read and validated (required, absolute http(s) URL, normalized to origin) in `config/env.js`; `backend/.env.example` added. Tests: `tests/env.test.js`, `tests/app.test.js`. Full validation of the remaining env vars is still open (item above).
+- ✅ Replace hardcoded origins with `CLIENT_URL` (CORS in `app.js`, `trustedOrigins` in `auth.js`); use `BETTER_AUTH_URL` as Better Auth `baseURL`. Read and validated (required, absolute http(s) URL, normalized to origin) in `config/env.js`; `backend/.env.example` added. Tests: `tests/env.test.js`, `tests/app.test.js`.
 - ✅ Install `helmet`, `express-rate-limit`. Middleware order: `helmet` → `cors` → auth limiter (`middleware/rateLimit.js`: 20 req / 15 min / IP on sign-in, sign-up, password-reset and change-password/email paths) → Better Auth handler → API limiter (300 req / 15 min on `/api`) → `express.json({ limit: "100kb" })` → routers → `notFound` → `errorHandler`. Tests: `tests/rateLimit.test.js`, `tests/app.test.js`.
 - ✅ `middleware/errorHandler.js`: log details server-side; return generic messages to clients (4xx → standard status text, everything else → 500 `Internal server error`; delegates when headers were already sent). JSON 404 via `notFound`. Tests: `tests/errorHandler.test.js`, `tests/app.test.js`.
 - ✅ Better Auth: `rateLimit: { enabled: true }` with stricter limits on sign-in/sign-up (built-in rules: 3 req / 10 s on sign-in, sign-up, change-password/email); admin plugin `defaultRole: "user"`, `adminRoles: ["admin"]`. `forwardTrustedClientIp` rewrites `X-Forwarded-For` to Express's `req.ip` before the Better Auth handler so its limiter can't be bypassed by spoofing or collapse into one shared bucket. Tests: `tests/betterAuthRateLimit.test.js`, `tests/clientIp.test.js`, `tests/env.test.js`.
@@ -83,7 +83,7 @@ Phase T (tooling: formatting + test setup)  ✅ done
 
 ---
 
-## Phase 1: Audit Logging Foundation (FR-12)
+## Phase 1: Audit Logging Foundation (FR-12) 🟡 In Progress
 
 **Why now:** every later phase records events; building the logger first avoids retrofitting.
 
@@ -92,7 +92,7 @@ Phase T (tooling: formatting + test setup)  ✅ done
 **Backend**
 
 - ✅ `services/audit.service.js`: `logEvent(req, action, { resourceType, resourceId, success, details, actorUserId })`; captures actor (explicit `actorUserId`, else `req.user.id`, else null), `req.ip` and user agent; rejects unknown actions; redacts sensitive `details` keys and binary data (`sanitizeDetails`); never throws (resolves `false` and logs on DB failure). Tests: `tests/auditService.test.js`.
-- Better Auth `hooks.after` to record sign-up, sign-in (success and failure) and sign-out.
+- ⬜ Better Auth `hooks.after` to record sign-up, sign-in (success and failure) and sign-out.
 
 **Frontend:** none yet (views come in Phase 6).
 
