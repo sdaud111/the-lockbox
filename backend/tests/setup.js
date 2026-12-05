@@ -13,6 +13,8 @@ const testEnv = {
   GOOGLE_CLIENT_SECRET: "test-google-client-secret",
   SUPABASE_URL: "http://127.0.0.1:1",
   SUPABASE_SECRET_KEY: "test-supabase-key",
+  SUPABASE_STORAGE_BUCKET: "test-bucket",
+  FILE_ENCRYPTION_KEY: "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
 };
 
 Object.assign(process.env, testEnv);

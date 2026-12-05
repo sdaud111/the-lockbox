@@ -4,22 +4,22 @@ Phased plan derived from `docs/REQUIREMENTS.md` (FR-xx, §5.x) and `docs/ARCHITE
 
 ## Current Status
 
-| Functionality                                                                                               | Status                                                                                      |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Email/password registration and login (FR-01)                                                               | ✅ Implemented (Better Auth, hashed passwords)                                              |
-| Google OAuth (FR-01)                                                                                        | ✅ Implemented                                                                              |
-| Sessions and logout (FR-02)                                                                                 | ✅ Implemented (DB-backed cookie sessions)                                                  |
-| Admin role, `authenticate` / `authenticateAdmin` middleware, client `ProtectedRoute` / `AdminRoute` (FR-13) | 🟡 Partial: no admin features yet, Admin page is a placeholder                              |
-| Supabase client (`backend/config/supabase.js`), axios client (`client/lib/axios.js`)                        | 🟡 Created but unused                                                                       |
-| Profile management (FR-03)                                                                                  | ⬜ Pending                                                                                  |
-| Upload, validation, encrypted storage (FR-04, FR-05)                                                        | ⬜ Pending                                                                                  |
-| File list / download / delete (FR-06)                                                                       | ⬜ Pending                                                                                  |
-| Sharing, permissions, links, revocation (FR-07 to FR-10)                                                    | ⬜ Pending                                                                                  |
-| Integrity verification (FR-11)                                                                              | ⬜ Pending                                                                                  |
-| Audit logging (FR-12)                                                                                       | ✅ Implemented (Phase 1: schema, audit service, Better Auth hooks; API/UI views in Phase 6) |
-| Rate limiting, security headers, error handling (§5.6)                                                      | ✅ Implemented (Phase 0)                                                                    |
-| Approved deps `multer`, `helmet`, `express-rate-limit`, `file-type`                                         | 🟡 `helmet`, `express-rate-limit` installed; `multer`, `file-type` pending (Phase 2)        |
-| Formatting (Oxfmt) and automated tests (Vitest, `node:test` + Supertest)                                    | ✅ Implemented (Phase T)                                                                    |
+| Functionality                                                                                                                                 | Status                                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Email/password registration and login (FR-01)                                                                                                 | ✅ Implemented (Better Auth, hashed passwords)                                                                                                              |
+| Google OAuth (FR-01)                                                                                                                          | ✅ Implemented                                                                                                                                              |
+| Sessions and logout (FR-02)                                                                                                                   | ✅ Implemented (DB-backed cookie sessions)                                                                                                                  |
+| Admin role, `authenticate` / `authenticateAdmin` middleware, client `ProtectedRoute` / `AdminRoute` (FR-13)                                   | 🟡 Partial: no admin features yet, Admin page is a placeholder                                                                                              |
+| Supabase client (`backend/config/supabase.js`), storage service (`backend/services/storage.service.js`), axios client (`client/lib/axios.js`) | 🟡 Backend Supabase storage active; frontend axios unused                                                                                                   |
+| Profile management (FR-03)                                                                                                                    | ⬜ Pending                                                                                                                                                  |
+| Upload, validation, encrypted storage (FR-04, FR-05)                                                                                          | 🟡 Backend upload, validation, AES-256-GCM envelope encryption, private Supabase storage & `files` table done (10 MB, 13 types); frontend upload UI pending |
+| File list / download / delete (FR-06)                                                                                                         | ⬜ Pending                                                                                                                                                  |
+| Sharing, permissions, links, revocation (FR-07 to FR-10)                                                                                      | ⬜ Pending                                                                                                                                                  |
+| Integrity verification (FR-11)                                                                                                                | ⬜ Pending                                                                                                                                                  |
+| Audit logging (FR-12)                                                                                                                         | ✅ Implemented (Phase 1: schema, audit service, Better Auth hooks; API/UI views in Phase 6)                                                                 |
+| Rate limiting, security headers, error handling (§5.6)                                                                                        | ✅ Implemented (Phase 0)                                                                                                                                    |
+| Approved deps `multer`, `helmet`, `express-rate-limit`, `file-type`                                                                           | ✅ All installed (`multer`, `file-type` added in Phase 2)                                                                                                   |
+| Formatting (Oxfmt) and automated tests (Vitest, `node:test` + Supertest)                                                                      | ✅ Implemented (Phase T)                                                                                                                                    |
 
 ## Phase Dependencies
 
@@ -100,23 +100,26 @@ Phase T (tooling: formatting + test setup)  ✅ done
 
 ---
 
-## Phase 2: Encrypted Upload and Storage (FR-04, FR-05, FR-11 hashing, §5.3–5.5)
+## Phase 2: Encrypted Upload and Storage (FR-04, FR-05, FR-11 hashing, §5.3–5.5) 🟡 In Progress (Backend Complete, Frontend Pending)
 
-**Prerequisites (manual):** create a private Supabase bucket (no public access, no anon policies); generate a 32-byte base64 `FILE_ENCRYPTION_KEY` and add it to `backend/.env` along with the bucket name.
+**Prerequisites:**
 
-**Database:** `files` table (ARCHITECTURE §5): metadata, `storage_path`, `sha256`, file IV/tag, wrapped key + IV/tag.
+- ✅ Private Supabase bucket `secure-files` (`public: false`, 0 storage RLS policies, `application/octet-stream` added to `allowed_mime_types`; `SUPABASE_STORAGE_BUCKET` defaults to `"secure-files"` in `config/env.js`).
+- ✅ 32-byte base64 `FILE_ENCRYPTION_KEY` validated in `config/env.js` and configured in `backend/.env`.
+
+**Database:** ✅ `files` table in `db/schema.js` (`drizzle/0004_nasty_harry_osborn.sql` generated and applied): metadata, `storage_path`, `sha256`, `is_encrypted`, file IV/tag, and wrapped key + IV/tag columns, `(owner_id, created_at)` index. Tests: `tests/filesSchema.test.js`.
 
 **Backend**
 
-- Install `multer`, `file-type`.
-- `services/crypto.service.js`: `encryptFile`, `decryptFile`, `sha256`, key wrap/unwrap with AES-256-GCM via `node:crypto` (envelope encryption, ARCHITECTURE §8).
-- `services/storage.service.js`: `putObject`, `getObject`, `deleteObject` (only module that imports `config/supabase.js`).
-- `middleware/upload.js`: multer memory storage, 10 MB limit, 1 file.
-- `POST /api/files`: validate (size, extension allowlist, magic-byte MIME match, sanitized filename) → hash → encrypt → upload as `<ownerId>/<fileId>.enc` → insert row (delete object if insert fails) → audit `FILE_UPLOAD` / `FILE_UPLOAD_REJECTED`. Upload rate limiter.
+- ✅ Installed `multer`, `file-type`.
+- ✅ `services/crypto.service.js`: `encryptFile`, `decryptFile`, `sha256`, `verifySha256`, `hashToken` with AES-256-GCM envelope encryption via `node:crypto` (ARCHITECTURE §8). Tests: `tests/cryptoService.test.js`.
+- ✅ `services/storage.service.js`: `putObject`, `getObject`, `deleteObject` (only module importing `config/supabase.js`). Tests: `tests/storageService.test.js`.
+- ✅ `middleware/upload.js` + `services/fileValidation.service.js` + `createUploadLimiter` (`middleware/rateLimit.js`): multer memory storage, 10 MB limit, 1 file, filename sanitization, extension + magic-byte / UTF-8 validation for all 13 allowed types (PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, TXT, CSV, JPEG, PNG, WEBP, GIF). Tests: `tests/fileValidation.test.js`.
+- ✅ `POST /api/files` (`routes/files.routes.js`, `controllers/files.controller.js`, mounted in `app.js`): authenticate → uploadLimiter → uploadSingleFile → validate → SHA-256 → AES-256-GCM encrypt → upload ciphertext (`application/octet-stream`) to `<ownerId>/<fileId>.enc` → insert row (deletes storage object if DB insert fails) → audit `FILE_UPLOAD` / `FILE_UPLOAD_REJECTED`. Tests: `tests/filesUpload.test.js`.
 
-**Frontend:** upload form on `Home` using `lib/axios.js` (multipart), showing validation errors and the resulting SHA-256.
+**Frontend:** ⬜ upload form on `Home` using `lib/axios.js` (multipart), showing validation errors and the resulting SHA-256.
 
-**Verify:** valid PDF uploads, and the object downloaded from the Supabase dashboard is unreadable ciphertext; oversized file and `.exe` renamed to `.pdf` are rejected and logged; DB row contains no plaintext key.
+**Verify:** ✅ automated backend tests pass (`tests/filesSchema.test.js`, `tests/cryptoService.test.js`, `tests/storageService.test.js`, `tests/fileValidation.test.js`, `tests/filesUpload.test.js`). Live Supabase + frontend upload check remains pending until frontend UI is added.
 
 ---
 

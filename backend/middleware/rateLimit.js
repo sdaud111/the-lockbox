@@ -44,6 +44,14 @@ export function createApiLimiter({
   return createLimiter({ windowMs, limit });
 }
 
+// Dedicated limiter for file uploads to curb storage and CPU abuse.
+export function createUploadLimiter({
+  windowMs = FIFTEEN_MINUTES,
+  limit = 30,
+} = {}) {
+  return createLimiter({ windowMs, limit });
+}
+
 // Better Auth reads the client IP (for its rate limiter and session records)
 // from X-Forwarded-For, which clients can forge, and falls back to a single
 // shared bucket when it is absent. Overwrite it with Express's req.ip, which

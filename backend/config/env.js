@@ -8,6 +8,9 @@ import "dotenv/config";
 
 const DEFAULT_PORT = 3000;
 const MIN_SECRET_LENGTH = 32;
+const DEFAULT_STORAGE_BUCKET = "secure-files";
+const ENCRYPTION_KEY_BYTES = 32;
+const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 
 // Reads an http(s) URL from the environment and returns its origin
 // (scheme + host + port, no trailing slash) — the exact form CORS and
@@ -78,6 +81,30 @@ function readPort(env) {
   return port;
 }
 
+function readStorageBucket(env) {
+  if (env.SUPABASE_STORAGE_BUCKET === undefined) {
+    return DEFAULT_STORAGE_BUCKET;
+  }
+  const value = env.SUPABASE_STORAGE_BUCKET.trim();
+  if (!value) {
+    throw new Error("SUPABASE_STORAGE_BUCKET must not be empty");
+  }
+  return value;
+}
+
+// Master KEK for AES-256-GCM envelope encryption. Never echoed in errors.
+function readEncryptionKey(env) {
+  const value = readRequired("FILE_ENCRYPTION_KEY", env);
+  const validFormat = value.length % 4 === 0 && BASE64_RE.test(value);
+  const decodedLength = validFormat ? Buffer.from(value, "base64").length : 0;
+  if (!validFormat || decodedLength !== ENCRYPTION_KEY_BYTES) {
+    throw new Error(
+      "FILE_ENCRYPTION_KEY must be a base64-encoded 32-byte key (generate with: node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\")",
+    );
+  }
+  return value;
+}
+
 // In production, cookies and credentials must only travel over TLS.
 function requireHttpsInProduction(name, origin, isProduction) {
   if (isProduction && origin && !origin.startsWith("https://")) {
@@ -113,6 +140,8 @@ export function loadEnv(env = process.env) {
     ),
     SUPABASE_URL: check(() => readOriginEnv("SUPABASE_URL", env)),
     SUPABASE_SECRET_KEY: check(() => readRequired("SUPABASE_SECRET_KEY", env)),
+    SUPABASE_STORAGE_BUCKET: check(() => readStorageBucket(env)),
+    FILE_ENCRYPTION_KEY: check(() => readEncryptionKey(env)),
   };
 
   check(() =>

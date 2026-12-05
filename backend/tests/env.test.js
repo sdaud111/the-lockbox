@@ -12,6 +12,7 @@ const validEnv = {
   GOOGLE_CLIENT_SECRET: "google-secret",
   SUPABASE_URL: "https://project.supabase.co",
   SUPABASE_SECRET_KEY: "supabase-key",
+  FILE_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
 };
 
 describe("readOriginEnv", () => {
@@ -58,6 +59,7 @@ describe("loadEnv", () => {
     assert.equal(config.PORT, 3000);
     assert.equal(config.CLIENT_URL, "http://localhost:5173");
     assert.equal(config.SUPABASE_URL, "https://project.supabase.co");
+    assert.equal(config.SUPABASE_STORAGE_BUCKET, "secure-files");
     assert.ok(Object.isFrozen(config));
   });
 
@@ -107,6 +109,39 @@ describe("loadEnv", () => {
     assert.equal(loadEnv({ ...validEnv, PORT: "8080" }).PORT, 8080);
     assert.throws(() => loadEnv({ ...validEnv, PORT: "abc" }), /PORT/);
     assert.throws(() => loadEnv({ ...validEnv, PORT: "70000" }), /PORT/);
+  });
+
+  it("validates SUPABASE_STORAGE_BUCKET and defaults it to secure-files", () => {
+    assert.equal(
+      loadEnv({ ...validEnv, SUPABASE_STORAGE_BUCKET: " custom-bucket " })
+        .SUPABASE_STORAGE_BUCKET,
+      "custom-bucket",
+    );
+    assert.throws(
+      () => loadEnv({ ...validEnv, SUPABASE_STORAGE_BUCKET: "   " }),
+      /SUPABASE_STORAGE_BUCKET must not be empty/,
+    );
+  });
+
+  it("rejects invalid or wrong-length FILE_ENCRYPTION_KEY without echoing it", () => {
+    const wrongLength = Buffer.alloc(16, 2).toString("base64");
+    assert.throws(
+      () => loadEnv({ ...validEnv, FILE_ENCRYPTION_KEY: wrongLength }),
+      (err) => {
+        assert.match(err.message, /FILE_ENCRYPTION_KEY must be a base64/);
+        assert.doesNotMatch(err.message, new RegExp(wrongLength));
+        return true;
+      },
+    );
+
+    assert.throws(
+      () => loadEnv({ ...validEnv, FILE_ENCRYPTION_KEY: "not!valid!base64!" }),
+      (err) => {
+        assert.match(err.message, /FILE_ENCRYPTION_KEY must be a base64/);
+        assert.doesNotMatch(err.message, /not!valid!base64!/);
+        return true;
+      },
+    );
   });
 
   it("requires https origins in production", () => {

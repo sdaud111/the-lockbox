@@ -8,6 +8,8 @@ import {
   index,
   uuid,
   jsonb,
+  integer,
+  char,
 } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
@@ -145,10 +147,52 @@ export const auditLogs = pgTable(
   ],
 );
 
+export const files = pgTable(
+  "files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    originalName: text("original_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    // Opaque "<ownerId>/<fileId>" path in private Supabase Storage; never PII.
+    storagePath: text("storage_path").notNull().unique(),
+    // SHA-256 hex digest of plaintext bytes for integrity verification (FR-11).
+    sha256: char("sha256", { length: 64 }).notNull(),
+    // Encryption-ready metadata (nullable until AES-256-GCM is enabled).
+    isEncrypted: boolean("is_encrypted").default(false).notNull(),
+    iv: text("iv"),
+    authTag: text("auth_tag"),
+    encryptedKey: text("encrypted_key"),
+    keyIv: text("key_iv"),
+    keyAuthTag: text("key_auth_tag"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("files_ownerId_createdAt_idx").on(table.ownerId, table.createdAt),
+  ],
+);
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
+  files: many(files),
   auditLogs: many(auditLogs),
+}));
+
+export const filesRelations = relations(files, ({ one }) => ({
+  owner: one(user, {
+    fields: [files.ownerId],
+    references: [user.id],
+  }),
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({

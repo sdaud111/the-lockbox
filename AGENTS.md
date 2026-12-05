@@ -17,10 +17,10 @@ This file provides guidance to AI coding agents when working with code in this r
 - Authentication: Better Auth
 - OAuth: Google Authentication
 - File storage: Supabase Storage
-- File encryption: AES-256-GCM (planned)
+- File encryption: AES-256-GCM (`crypto.service.js`)
 - Tooling: Oxfmt (formatting, root), ESLint (client), Vitest + React Testing Library + jsdom (client tests), `node:test` + Supertest (backend tests)
-- Security middleware (installed): `helmet` (security headers), `express-rate-limit` (sign-in/sign-up and other credential endpoints, plus the app's `/api` routes)
-- Approved backend dependencies (not yet installed): `multer` (multipart uploads), `file-type` (magic-byte MIME detection)
+- Security middleware (installed): `helmet` (security headers), `express-rate-limit` (sign-in/sign-up and other credential endpoints, `/api` routes, and file uploads)
+- Backend upload dependencies (installed): `multer` (multipart uploads), `file-type` (magic-byte MIME detection)
 
 **Planned features**
 
@@ -133,7 +133,7 @@ Client (`cd client`):
 
 ## Environment
 
-`backend/.env` must define: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `CLIENT_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (template: `backend/.env.example`). `client/.env` must define `VITE_API_URL` (template: `client/.env.example`). `.env` files are gitignored; `.env.example` files are committed.
+`backend/.env` must define: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `CLIENT_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `FILE_ENCRYPTION_KEY` (32-byte base64 master key; plus optional `SUPABASE_STORAGE_BUCKET`, defaulting to `secure-files`; template: `backend/.env.example`). `client/.env` must define `VITE_API_URL` (template: `client/.env.example`). `.env` files are gitignored; `.env.example` files are committed.
 
 Origins are env-driven:
 
@@ -149,10 +149,10 @@ Origins are env-driven:
 - `backend/app.js` mounts the handler at `/api/auth/{*any}` **before** `express.json()` — body parsing must stay after it or Better Auth breaks.
 - Middleware order in `backend/app.js` (tested in `tests/app.test.js`): `helmet` → `cors` → auth rate limiter on `AUTH_RATE_LIMITED_PATHS` → `forwardTrustedClientIp` on `/api/auth` → Better Auth handler → `/api` rate limiter → `express.json({ limit: "100kb" })` → app routers → `notFound` → `errorHandler`. Mount new routers where the "App routers go here" comment is. Limiters come from factories in `middleware/rateLimit.js` (in-memory store, per IP); tests build fresh instances with small limits.
 - `middleware/errorHandler.js`: throw or `next(err)` from routes (async rejections are forwarded by Express 5). Clients get only `{ error: <status text> }` for 4xx (`err.status`) or `{ error: "Internal server error" }`; 5xx details are logged with `console.error`. Respond directly with `res.status(4xx).json({ error })` when the client needs a specific message.
-- `backend/db/schema.js` holds the Better Auth tables (`user`, `session`, `account`, `verification`). If auth plugins change, regenerate the schema to match and run `generate` + `migrate`. It also holds app tables: `audit_logs` (uuid PK; nullable `actor_user_id` → `user.id` `ON DELETE SET NULL`; `action` is the `audit_action` pgEnum built from the exported `AUDIT_ACTIONS`; `resource_type`/`resource_id` text with no FK so logs survive deletes; `success`, `ip_address`, `user_agent`, `details` jsonb, `created_at` timestamptz; indexes on `(actor_user_id, created_at)`, `created_at`, `action`). Migrations in `drizzle/` are generated, never hand-edited. Adding an audit action = edit `AUDIT_ACTIONS` + `generate`.
+- `backend/db/schema.js` holds the Better Auth tables (`user`, `session`, `account`, `verification`). If auth plugins change, regenerate the schema to match and run `generate` + `migrate`. It also holds app tables: `audit_logs` (uuid PK; nullable `actor_user_id` → `user.id` `ON DELETE SET NULL`; `action` is the `audit_action` pgEnum built from the exported `AUDIT_ACTIONS`; `resource_type`/`resource_id` text with no FK so logs survive deletes; `success`, `ip_address`, `user_agent`, `details` jsonb, `created_at` timestamptz; indexes on `(actor_user_id, created_at)`, `created_at`, `action`) and `files` (uuid PK; `owner_id` → `user.id` `ON DELETE CASCADE`; `original_name`, `mime_type`, `size_bytes`, unique `storage_path`, `sha256` `char(64)`, `is_encrypted` boolean default `false`, nullable encryption metadata `iv`/`auth_tag`/`encrypted_key`/`key_iv`/`key_auth_tag`, `created_at`/`updated_at` timestamptz; index on `(owner_id, created_at)`). Migrations in `drizzle/` are generated, never hand-edited. Adding an audit action = edit `AUDIT_ACTIONS` + `generate`.
 - Audit logging: call `logEvent(req, action, { resourceType, resourceId, success, details, actorUserId })` from `backend/services/audit.service.js`. It takes the actor from `actorUserId` or `req.user.id` (else null), the IP from `req.ip` (never raw `X-Forwarded-For`), and the user agent from the header; it redacts sensitive `details` keys (passwords, tokens, secrets, keys/IV/auth tags, cookies, content) and binary data via `sanitizeDetails`. It never throws (resolves `false` and logs on failure), so `await` it without try/catch. `audit_logs` is append-only: no update/delete code paths. Tests mock `db.insert` with `mock.method(db, "insert", ...)`. Better Auth sign-up, sign-in, and sign-out events are audited via `backend/services/authAudit.hooks.js` wired into `backend/auth.js` (`hooks.before` / `hooks.after`).
 - `backend/middleware/authMiddleware.js` exports `authenticate` and `authenticateAdmin` (checks `user.role === "admin"`); they set `req.user` / `req.session`. Use these on new API routes.
-- `backend/routes/` and `backend/controllers/` are empty placeholders for app routes; `backend/services/` holds business logic (`audit.service.js`, `authAudit.hooks.js`); `backend/config/supabase.js` exports a service-role Supabase client (not yet used).
+- File upload & storage: `POST /api/files` (`backend/routes/files.routes.js` → `backend/controllers/files.controller.js`) chains `authenticate` → `createUploadLimiter()` → `uploadSingleFile` (`backend/middleware/upload.js`, Multer `memoryStorage()` capped at 10 MB / 1 file) → `validateUploadedFile` (`backend/services/fileValidation.service.js`, sanitizes filenames and validates extension + magic-byte/UTF-8 content for PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, TXT, CSV, JPEG, PNG, WEBP, GIF) → computes plaintext `sha256` and encrypts with AES-256-GCM envelope encryption via `backend/services/crypto.service.js` (`FILE_ENCRYPTION_KEY` wraps a random per-file DEK) → uploads ciphertext (`application/octet-stream`) to the private `SUPABASE_STORAGE_BUCKET` (`secure-files` by default) at `<ownerId>/<fileId>.enc` via `backend/services/storage.service.js` (the only module importing `backend/config/supabase.js`) → inserts the `files` row with `is_encrypted: true` and wrapped key/IV/tag metadata (deleting the storage object if DB insert fails).
 
 **Client**
 
@@ -161,3 +161,16 @@ Origins are env-driven:
 - `src/App.jsx` defines all routes under `MainLayout`; gated routes nest inside `ProtectedRoute` (logged-in) or `AdminRoute` (role `admin`) layout routes in `src/routes/`, which redirect to `/login` with `state.from`.
 - Site-wide copy, nav items, and social links live in `src/config/siteContent.js`.
 - Styling: Tailwind v4 via `@tailwindcss/vite` (no tailwind config file). Dark mode is class-based (`@custom-variant dark` in `src/index.css`), toggled via `src/utils/theme.js` and persisted in `localStorage.theme`. Components commonly define class strings in a local `styles` object.
+
+### Code Readability
+
+- Prioritize clean, readable, and maintainable code over overly compact or clever solutions.
+- Use clear, descriptive variable and function names.
+- Keep functions focused on a single responsibility.
+- Prefer straightforward logic over unnecessary abstractions or nested expressions.
+- Use intermediate variables when they make operations or intent easier to understand.
+- Avoid cryptic shorthand and unnecessary one-liners.
+- Add concise comments when the reasoning behind a piece of code is not immediately obvious.
+- Use consistent formatting and follow the existing project conventions.
+- Avoid redundant comments that simply repeat what the code already says.
+- Keep implementations simple without sacrificing correctness or security.
