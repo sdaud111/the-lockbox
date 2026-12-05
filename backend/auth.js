@@ -1,8 +1,13 @@
 import { env } from "./config/env.js";
 import { betterAuth } from "better-auth/minimal";
+import { createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "./db/index.js";
 import { admin } from "better-auth/plugins";
+import {
+  handleAuthAfterHook,
+  handleAuthBeforeHook,
+} from "./services/authAudit.hooks.js";
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
@@ -35,4 +40,8 @@ export const auth = betterAuth({
       adminRoles: ["admin"],
     }),
   ],
+  hooks: {
+    before: createAuthMiddleware(handleAuthBeforeHook),
+    after: createAuthMiddleware(handleAuthAfterHook),
+  },
 });

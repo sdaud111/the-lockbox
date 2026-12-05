@@ -4,29 +4,29 @@ Phased plan derived from `docs/REQUIREMENTS.md` (FR-xx, §5.x) and `docs/ARCHITE
 
 ## Current Status
 
-| Functionality                                                                                               | Status                                                                               |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Email/password registration and login (FR-01)                                                               | ✅ Implemented (Better Auth, hashed passwords)                                       |
-| Google OAuth (FR-01)                                                                                        | ✅ Implemented                                                                       |
-| Sessions and logout (FR-02)                                                                                 | ✅ Implemented (DB-backed cookie sessions)                                           |
-| Admin role, `authenticate` / `authenticateAdmin` middleware, client `ProtectedRoute` / `AdminRoute` (FR-13) | 🟡 Partial: no admin features yet, Admin page is a placeholder                       |
-| Supabase client (`backend/config/supabase.js`), axios client (`client/lib/axios.js`)                        | 🟡 Created but unused                                                                |
-| Profile management (FR-03)                                                                                  | ⬜ Pending                                                                           |
-| Upload, validation, encrypted storage (FR-04, FR-05)                                                        | ⬜ Pending                                                                           |
-| File list / download / delete (FR-06)                                                                       | ⬜ Pending                                                                           |
-| Sharing, permissions, links, revocation (FR-07 to FR-10)                                                    | ⬜ Pending                                                                           |
-| Integrity verification (FR-11)                                                                              | ⬜ Pending                                                                           |
-| Audit logging (FR-12)                                                                                       | 🟡 Partial: schema (migration applied) + `logEvent` service done; auth hooks pending |
-| Rate limiting, security headers, error handling (§5.6)                                                      | ✅ Implemented (Phase 0)                                                             |
-| Approved deps `multer`, `helmet`, `express-rate-limit`, `file-type`                                         | 🟡 `helmet`, `express-rate-limit` installed; `multer`, `file-type` pending (Phase 2) |
-| Formatting (Oxfmt) and automated tests (Vitest, `node:test` + Supertest)                                    | ✅ Implemented (Phase T)                                                             |
+| Functionality                                                                                               | Status                                                                                      |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Email/password registration and login (FR-01)                                                               | ✅ Implemented (Better Auth, hashed passwords)                                              |
+| Google OAuth (FR-01)                                                                                        | ✅ Implemented                                                                              |
+| Sessions and logout (FR-02)                                                                                 | ✅ Implemented (DB-backed cookie sessions)                                                  |
+| Admin role, `authenticate` / `authenticateAdmin` middleware, client `ProtectedRoute` / `AdminRoute` (FR-13) | 🟡 Partial: no admin features yet, Admin page is a placeholder                              |
+| Supabase client (`backend/config/supabase.js`), axios client (`client/lib/axios.js`)                        | 🟡 Created but unused                                                                       |
+| Profile management (FR-03)                                                                                  | ⬜ Pending                                                                                  |
+| Upload, validation, encrypted storage (FR-04, FR-05)                                                        | ⬜ Pending                                                                                  |
+| File list / download / delete (FR-06)                                                                       | ⬜ Pending                                                                                  |
+| Sharing, permissions, links, revocation (FR-07 to FR-10)                                                    | ⬜ Pending                                                                                  |
+| Integrity verification (FR-11)                                                                              | ⬜ Pending                                                                                  |
+| Audit logging (FR-12)                                                                                       | ✅ Implemented (Phase 1: schema, audit service, Better Auth hooks; API/UI views in Phase 6) |
+| Rate limiting, security headers, error handling (§5.6)                                                      | ✅ Implemented (Phase 0)                                                                    |
+| Approved deps `multer`, `helmet`, `express-rate-limit`, `file-type`                                         | 🟡 `helmet`, `express-rate-limit` installed; `multer`, `file-type` pending (Phase 2)        |
+| Formatting (Oxfmt) and automated tests (Vitest, `node:test` + Supertest)                                    | ✅ Implemented (Phase T)                                                                    |
 
 ## Phase Dependencies
 
 ```
 Phase T (tooling: formatting + test setup)  ✅ done
    └─> Phase 0 (fixes + security baseline)  ✅ done
-   └─> Phase 1 (audit logging)  🟡 in progress (schema + service done; auth hooks pending)
+   └─> Phase 1 (audit logging)  ✅ done
           └─> Phase 2 (encrypted upload + storage)
                  └─> Phase 3 (file management + integrity)
                         ├─> Phase 4 (user sharing) ─> Phase 5 (share links)
@@ -83,7 +83,7 @@ Phase T (tooling: formatting + test setup)  ✅ done
 
 ---
 
-## Phase 1: Audit Logging Foundation (FR-12) 🟡 In Progress
+## Phase 1: Audit Logging Foundation (FR-12) ✅ Complete
 
 **Why now:** every later phase records events; building the logger first avoids retrofitting.
 
@@ -92,11 +92,11 @@ Phase T (tooling: formatting + test setup)  ✅ done
 **Backend**
 
 - ✅ `services/audit.service.js`: `logEvent(req, action, { resourceType, resourceId, success, details, actorUserId })`; captures actor (explicit `actorUserId`, else `req.user.id`, else null), `req.ip` and user agent; rejects unknown actions; redacts sensitive `details` keys and binary data (`sanitizeDetails`); never throws (resolves `false` and logs on DB failure). Tests: `tests/auditService.test.js`.
-- ⬜ Better Auth `hooks.after` to record sign-up, sign-in (success and failure) and sign-out.
+- ✅ `services/authAudit.hooks.js` wired into `auth.js` (`hooks.before` + `hooks.after`) to record `AUTH_SIGN_UP`, `AUTH_SIGN_IN` (email + `/callback/:id` OAuth), `AUTH_SIGN_IN_FAILED`, and `AUTH_SIGN_OUT` (with `hooks.before` reading the session before `/sign-out` deletes it). Tests: `tests/authAuditHooks.test.js`.
 
 **Frontend:** none yet (views come in Phase 6).
 
-**Verify:** (pending: needs the auth hooks) sign in, fail a sign-in, sign out → three rows in `audit_logs`; no passwords or tokens in `details`.
+**Verify:** ✅ automated tests pass (`tests/auditSchema.test.js`, `tests/auditService.test.js`, `tests/authAuditHooks.test.js`). Manual live-DB verification (sign in, fail a sign-in, sign out → three rows in `audit_logs`; no passwords or tokens in `details`) is ready to run against PostgreSQL.
 
 ---
 
