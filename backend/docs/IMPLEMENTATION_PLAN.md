@@ -13,7 +13,7 @@ Phased backend roadmap derived from [REQUIREMENTS.md](./REQUIREMENTS.md) and [AR
 | Encrypted upload, validation, Supabase Storage, `files` table (FR-04/05)    | ✅ Implemented (Phase 2 backend complete) |
 | File list / metadata / download / delete / integrity verify (FR-06/11)      | ✅ Implemented (Phase 3)                  |
 | User sharing, permissions, inline preview, revocation (FR-07/08/10)         | ✅ Implemented (Phase 4)                  |
-| Expiring share links & public rate-limited endpoints (FR-09/10)             | ⬜ Pending (Phase 5)                      |
+| Expiring share links & public rate-limited endpoints (FR-09/10)             | ✅ Implemented (Phase 5)                  |
 | Audit log read APIs & admin action audit hooks (FR-12/13)                   | ⬜ Pending (Phase 6)                      |
 | Hardening, HTTPS deployment config & final verification                     | ⬜ Pending (Phase 7)                      |
 
@@ -25,7 +25,7 @@ Phase T (tooling: formatting + test harness)  ✅ done
    └─> Phase 1 (audit logging foundation)  ✅ done
           └─> Phase 2 (encrypted upload + storage)  ✅ done
                  └─> Phase 3 (file management + integrity verify)  ✅ done
-                        ├─> Phase 4 (user sharing + preview)  ✅ done ─> Phase 5 (expiring share links)
+                        ├─> Phase 4 (user sharing + preview)  ✅ done ─> Phase 5 (expiring share links)  ✅ done
                         └─> Phase 6 (audit read APIs + admin audit hooks)  [can run parallel to 4–5]
                                                     └─> Phase 7 (hardening + final verification)
 ```
@@ -100,16 +100,13 @@ Phase T (tooling: formatting + test harness)  ✅ done
 
 ---
 
-## Phase 5: Expiring Share Links (FR-09, FR-10)
+## Phase 5: Expiring Share Links (FR-09, FR-10) ✅ Complete
 
-**Depends on:** Phase 4.
-
-- `share_links` table in `db/schema.js` + generated migration (SHA-256 `token_hash` unique, `permission`, required `expires_at`, `revoked_at`, `access_count`).
-- Strict public-link rate limiter factory in `middleware/rateLimit.js`.
-- `GET/POST /api/files/:id/links`, `DELETE /api/links/:id` (owner-only; 32-byte random base64url token returned once; presets `1h`, `24h`, `7d`).
-- Public `GET /api/public/links/:token` and `GET /api/public/links/:token/download` (hash token, check revoked/expired/permission, reuse decrypt + verify pipeline, increment `access_count`).
-- Audit `LINK_CREATE`, `LINK_ACCESS`, `LINK_REVOKE`.
-- **Verify:** works before expiry, returns `404` after expiry/revocation, DB stores only `token_hash`, request burst returns `429`.
+- `share_links` table in `db/schema.js` (reusing `share_permission` enum, unique `token_hash char(64)`, required `expires_at`, nullable `revoked_at`, `access_count`, cascade FKs, and `(file_id, created_at)` / `(created_by)` indexes); migration `drizzle/0006_groovy_venom.sql` generated and applied.
+- Added `generateShareToken()` (32 random bytes → 43-char `base64url`) in `services/crypto.service.js` and `createPublicLinkLimiter()` (`30 req / 15 min / IP`) in `middleware/rateLimit.js`.
+- Owner endpoints `GET/POST /api/files/:id/links` and `DELETE /api/links/:id` in `controllers/links.controller.js`, `routes/files.routes.js`, and `routes/links.routes.js` (owner-only, `1h`/`24h`/`7d` presets, one-time `token` + `shareUrl` with `Cache-Control: no-store`, soft revocation via `revoked_at`, `LINK_CREATE` / `LINK_REVOKE` auditing).
+- Public endpoints `GET /api/public/links/:token`, `GET /api/public/links/:token/download`, and `GET /api/public/links/:token/preview` behind `createPublicLinkLimiter()` (token format check before DB lookup, SHA-256 hash lookup, uniform `404` on invalid/expired/revoked/insufficient permission, decrypt + SHA-256 verification via `fileContentService`, sandbox CSP + 10-type allowlist on preview, atomic active-checked `access_count` increment, and `LINK_ACCESS` / `ACCESS_DENIED` / `INTEGRITY_FAILURE` auditing).
+- Tests: `linksSchema.test.js`, `cryptoService.test.js`, `rateLimit.test.js`, `links.test.js`, `publicLinks.test.js` (including automated 429 burst and tamper checks).
 
 ---
 

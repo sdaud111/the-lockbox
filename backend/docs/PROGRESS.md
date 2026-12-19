@@ -2,7 +2,7 @@
 
 Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) and [REQUIREMENTS.md](./REQUIREMENTS.md).
 
-**Overall Backend Status:** Phases **T, 0, 1, 2, 3, and 4** are complete on the backend. Phases **5–7** remain pending.
+**Overall Backend Status:** Phases **T, 0, 1, 2, 3, 4, and 5** are complete on the backend. Phases **6–7** remain pending.
 
 ---
 
@@ -16,7 +16,7 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 | 2     | Encrypted upload & storage (FR-04/05/11 hash) | ✅ Complete | `files` table, `crypto.service`, `storage.service`, `POST /api/files`     |
 | 3     | File management & integrity verify (FR-06/11) | ✅ Complete | `access.service`, `fileContent.service`, list/get/download/verify/delete  |
 | 4     | User-to-user sharing & preview (FR-07/08/10)  | ✅ Complete | `file_shares` table, share CRUD, inline preview with sandbox CSP          |
-| 5     | Expiring share links (FR-09/10)               | ⬜ Pending  | `share_links` table, public endpoints, strict public-link limiter         |
+| 5     | Expiring share links (FR-09/10)               | ✅ Complete | `share_links` table, owner/public link endpoints, public-link limiter     |
 | 6     | Audit read APIs & admin hooks (FR-12/13)      | ⬜ Pending  | `/api/audit-logs`, `/api/admin/audit-logs`, admin action hooks            |
 | 7     | Hardening & final verification                | ⬜ Pending  | Security review, HTTPS production check, final test/format verification   |
 
@@ -32,10 +32,10 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 - [x] **FR-06: File Management** — `GET /api/files`, `GET /api/files/:id`, `GET /api/files/:id/download`, `DELETE /api/files/:id` (Phase 3).
 - [x] **FR-07: File Sharing** — `file_shares` table and user-to-user sharing endpoints with anti-enumeration and self-share blocking (Phase 4).
 - [x] **FR-08: Sharing Permissions** — `view` / `download` enforcement, `permission` on `GET /api/files/:id`, and allowlisted inline preview with sandbox CSP (Phase 4).
-- [ ] **FR-09: Expiring Share Links** — `share_links` table with SHA-256 `token_hash`, expiry presets, and public endpoints (Phase 5).
-- [ ] **FR-10: Access Revocation** — Soft revocation (`revoked_at`) done for user shares (Phase 4); share link revocation pending (Phase 5).
-- [x] **FR-11: File Integrity Verification** — Plaintext SHA-256 computed/stored on upload; AES-GCM tag + constant-time SHA-256 verification on download, preview, and `POST /api/files/:id/verify` (Phases 3–4).
-- [ ] **FR-12: Audit Logging** — `audit_logs`, `logEvent`, auth hooks, and file/share/preview/integrity/access-denied auditing done; link/admin event logging and read APIs pending (Phases 5–6).
+- [x] **FR-09: Expiring Share Links** — `share_links` table with SHA-256 `token_hash`, `1h`/`24h`/`7d` expiry presets, and public metadata/download/preview endpoints (Phase 5).
+- [x] **FR-10: Access Revocation** — Soft revocation (`revoked_at`) implemented for both user shares (Phase 4) and share links (Phase 5).
+- [x] **FR-11: File Integrity Verification** — Plaintext SHA-256 computed/stored on upload; AES-GCM tag + constant-time SHA-256 verification on download, preview, public link access, and `POST /api/files/:id/verify` (Phases 3–5).
+- [ ] **FR-12: Audit Logging** — `audit_logs`, `logEvent`, auth hooks, and file/share/preview/link/integrity/access-denied auditing done; admin action hooks and read APIs pending (Phase 6).
 - [ ] **FR-13: Administrative Functionality** — `admin` plugin and `authenticateAdmin` done; `/api/admin/audit-logs` and admin audit hooks pending (Phase 6).
 
 ---
@@ -47,7 +47,7 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 - [x] **§5.3 Data Encryption at Rest** — AES-256-GCM envelope encryption (`crypto.service.js`); keys/IVs/tags never exposed in responses. (HTTPS deployment check in Phase 7.)
 - [x] **§5.4 File Integrity** — Plaintext SHA-256 stored on upload + GCM auth tags; download verification and on-demand `POST /api/files/:id/verify` with `INTEGRITY_FAILURE` auditing complete (Phase 3).
 - [x] **§5.5 Input & File Validation** — 10 MB / 1-file upload cap, filename sanitization, 13 MIME types / 14 extensions, magic-byte & UTF-8 checks, `100kb` JSON limit.
-- [ ] **§5.6 Additional Protections** — `helmet`, auth/API/upload limiters, Better Auth `rateLimit` + `forwardTrustedClientIp`, central `errorHandler`, preview sandbox CSP, and `audit_logs` done; public-link limiter pending (Phase 5).
+- [x] **§5.6 Additional Protections** — `helmet`, auth/API/upload/public-link limiters, Better Auth `rateLimit` + `forwardTrustedClientIp`, central `errorHandler`, preview sandbox CSP, and `audit_logs` complete (Phases 0–5).
 
 ---
 
@@ -109,14 +109,14 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 - [x] Audited `SHARE_CREATE`, `SHARE_UPDATE`, `SHARE_REVOKE`, `FILE_PREVIEW`
 - [x] Automated backend tests (`sharesSchema.test.js`, `accessService.test.js`, `filesManagement.test.js`, `filesPreviewAndShared.test.js`, `shares.test.js`)
 
-### Phase 5: Expiring Share Links ⬜ Pending
+### Phase 5: Expiring Share Links ✅ Complete
 
-- [ ] `share_links` schema + generated migration (SHA-256 `token_hash` only)
-- [ ] Strict public-link rate limiter in `middleware/rateLimit.js`
-- [ ] `GET/POST /api/files/:id/links`, `DELETE /api/links/:id`
-- [ ] `GET /api/public/links/:token` and `GET /api/public/links/:token/download`
-- [ ] Audit `LINK_CREATE`, `LINK_ACCESS`, `LINK_REVOKE`
-- [ ] Automated backend tests
+- [x] `share_links` schema + generated/applied migration (`drizzle/0006_groovy_venom.sql`, SHA-256 `token_hash` only)
+- [x] `generateShareToken()` in `services/crypto.service.js` and `createPublicLinkLimiter()` (`30 req / 15 min / IP`) in `middleware/rateLimit.js`
+- [x] `GET/POST /api/files/:id/links`, `DELETE /api/links/:id`
+- [x] `GET /api/public/links/:token`, `GET /api/public/links/:token/download`, and `GET /api/public/links/:token/preview`
+- [x] Audited `LINK_CREATE`, `LINK_ACCESS`, `LINK_REVOKE` (plus `ACCESS_DENIED` and `INTEGRITY_FAILURE`)
+- [x] Automated backend tests (`linksSchema.test.js`, `cryptoService.test.js`, `rateLimit.test.js`, `links.test.js`, `publicLinks.test.js`)
 
 ### Phase 6: Audit Log APIs and Admin Hooks ⬜ Pending
 

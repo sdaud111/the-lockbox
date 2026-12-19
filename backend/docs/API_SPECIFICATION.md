@@ -68,7 +68,7 @@ All limiters use per-IP counters and return IETF draft-8 `RateLimit` / `RateLimi
 | Better Auth built-in limiter (`/sign-in`, `/sign-up`, `/change-password`, `/change-email`)                                                 | `3 req / 10 s / IP`     | Enabled in all environments; uses `forwardTrustedClientIp` |
 | General app API (`/api/*`)                                                                                                                 | `300 req / 15 min / IP` | Express limiter (`createApiLimiter`)                       |
 | File upload (`POST /api/files`)                                                                                                            | `30 req / 15 min / IP`  | Express limiter (`createUploadLimiter`)                    |
-| Public share links (`/api/public/links/*`)                                                                                                 | Strict per-IP limit     | **Planned — Phase 5**                                      |
+| Public share links (`/api/public/links/*`)                                                                                                 | `30 req / 15 min / IP`  | Express limiter (`createPublicLinkLimiter`)                |
 
 ---
 
@@ -100,11 +100,12 @@ All limiters use per-IP counters and return IETF draft-8 `RateLimit` / `RateLimi
 | `POST`   | `/api/files/:id/shares`             | Owner                    | `api`        | **Implemented — Phase 4**                        |
 | `PATCH`  | `/api/shares/:id`                   | Owner                    | `api`        | **Implemented — Phase 4**                        |
 | `DELETE` | `/api/shares/:id`                   | Owner                    | `api`        | **Implemented — Phase 4**                        |
-| `GET`    | `/api/files/:id/links`              | Owner                    | `api`        | Planned — Phase 5                                |
-| `POST`   | `/api/files/:id/links`              | Owner                    | `api`        | Planned — Phase 5                                |
-| `DELETE` | `/api/links/:id`                    | Owner                    | `api`        | Planned — Phase 5                                |
-| `GET`    | `/api/public/links/:token`          | Public (rate-limited)    | `api`        | Planned — Phase 5                                |
-| `GET`    | `/api/public/links/:token/download` | Public (rate-limited)    | `api`        | Planned — Phase 5                                |
+| `GET`    | `/api/files/:id/links`              | Owner                    | `api`        | **Implemented — Phase 5**                        |
+| `POST`   | `/api/files/:id/links`              | Owner                    | `api`        | **Implemented — Phase 5**                        |
+| `DELETE` | `/api/links/:id`                    | Owner                    | `api`        | **Implemented — Phase 5**                        |
+| `GET`    | `/api/public/links/:token`          | Public (rate-limited)    | `api`        | **Implemented — Phase 5**                        |
+| `GET`    | `/api/public/links/:token/download` | Public (rate-limited)    | `api`        | **Implemented — Phase 5**                        |
+| `GET`    | `/api/public/links/:token/preview`  | Public (rate-limited)    | `api`        | **Implemented — Phase 5**                        |
 | `GET`    | `/api/audit-logs`                   | User                     | `api`        | Planned — Phase 6                                |
 | `GET`    | `/api/admin/audit-logs`             | Admin                    | `api`        | Planned — Phase 6                                |
 
@@ -534,15 +535,40 @@ Soft-revokes an active share by setting `revokedAt` so history stays auditable. 
 
 ---
 
-## 6. Expiring Share Links API (`Planned — Phase 5`)
+## 6. Expiring Share Links API (`Implemented — Phase 5`)
 
-### `GET /api/files/:id/links` — Planned (Phase 5)
+Owner link-management endpoints require the authenticated user to be the file owner (returning `404` and auditing `ACCESS_DENIED` on existing resources otherwise). Public endpoints require no session cookie, are strictly rate-limited (`30 req / 15 min / IP`), and return uniform `404 { "error": "Not found" }` for malformed, nonexistent, expired, revoked, or insufficient-permission tokens.
 
-Lists expiring share links for an owned file. Returns metadata only (`id`, `permission`, `expiresAt`, `revokedAt`, `accessCount`, `createdAt`) — **never** the raw token.
+### `GET /api/files/:id/links` — **Implemented (Phase 5)**
 
-### `POST /api/files/:id/links` — Planned (Phase 5)
+Lists expiring share links for an owned file, ordered newest first (`createdAt DESC`). Returns metadata only (`id`, `fileId`, `permission`, `expiresAt`, `revokedAt`, `accessCount`, `createdAt`) — **never** the raw token or `tokenHash`.
 
-Creates a share link with a 32-byte random base64url token. Stores only `SHA-256(token)` in Postgres and returns the raw `token` and share URL **once**. Audits `LINK_CREATE`.
+- **Auth:** Owner only
+- **Response `200 OK`:**
+
+```json
+{
+  "links": [
+    {
+      "id": "770e8400-e29b-41d4-a716-446655440002",
+      "fileId": "550e8400-e29b-41d4-a716-446655440000",
+      "permission": "download",
+      "expiresAt": "2026-12-20T12:00:00.000Z",
+      "revokedAt": null,
+      "accessCount": 3,
+      "createdAt": "2026-12-19T12:00:00.000Z"
+    }
+  ]
+}
+```
+
+- **Errors:** `400` `{ "error": "Invalid file ID" }`, `401` unauthenticated, `404` `{ "error": "Not found" }`
+
+### `POST /api/files/:id/links` — **Implemented (Phase 5)**
+
+Creates an expiring share link with a 32-byte random `base64url` token (43 characters). Stores only `SHA-256(token)` in Postgres and returns the raw `token` and `shareUrl` **once** with `Cache-Control: no-store`. Audits `LINK_CREATE` without logging the token or hash.
+
+- **Auth:** Owner only
 
 **Request Body:**
 
@@ -554,21 +580,89 @@ Creates a share link with a 32-byte random base64url token. Stores only `SHA-256
 ```
 
 - `permission`: `"view"` or `"download"`
-- `expiresIn`: preset `"1h"`, `"24h"`, or `"7d"` (capped at 7 days)
+- `expiresIn`: required preset `"1h"`, `"24h"`, or `"7d"` (capped at 7 days)
 
-**Response `201 Created`:** Includes the one-time `token` / share URL plus link metadata.
+**Response `201 Created`** (`Cache-Control: no-store`):
 
-### `DELETE /api/links/:id` — Planned (Phase 5)
+```json
+{
+  "link": {
+    "id": "770e8400-e29b-41d4-a716-446655440002",
+    "fileId": "550e8400-e29b-41d4-a716-446655440000",
+    "permission": "download",
+    "expiresAt": "2026-12-20T12:00:00.000Z",
+    "revokedAt": null,
+    "accessCount": 0,
+    "createdAt": "2026-12-19T12:00:00.000Z"
+  },
+  "token": "<43-char-base64url-token>",
+  "shareUrl": "http://localhost:5173/share/<43-char-base64url-token>"
+}
+```
 
-Disables a share link by setting `revokedAt`. Audits `LINK_REVOKE`.
+- **Errors:** `400` (`"Invalid file ID"`, `"Invalid permission"`, `"Invalid expiration preset"`), `401` unauthenticated, `404` `{ "error": "Not found" }`
 
-### `GET /api/public/links/:token` — Planned (Phase 5)
+### `DELETE /api/links/:id` — **Implemented (Phase 5)**
 
-Public, strictly rate-limited endpoint returning metadata for a valid, non-expired, non-revoked share link. Returns `404` if invalid, expired, or revoked.
+Soft-revokes an active share link by setting `revokedAt` so history stays auditable while public access stops immediately. Audits `LINK_REVOKE`.
 
-### `GET /api/public/links/:token/download` — Planned (Phase 5)
+- **Auth:** File owner only
+- **Response `204`:** No Content (empty body)
+- **Errors:** `400` `{ "error": "Invalid link ID" }`, `401` unauthenticated, `404` `{ "error": "Not found" }` (missing, non-owner, or already revoked)
 
-Public, strictly rate-limited endpoint that hashes `:token`, checks `revokedAt` / `expiresAt` / `permission`, runs the decrypt + integrity verification pipeline, increments `accessCount`, and audits `LINK_ACCESS`.
+### `GET /api/public/links/:token` — **Implemented (Phase 5)**
+
+Public, strictly rate-limited (`30 req / 15 min / IP`) endpoint returning sanitized file metadata and link permission/expiry for a valid, non-expired, non-revoked share link. Audits `LINK_ACCESS` (`actorUserId: null`, `operation: "metadata"`). Returns `404` if malformed, invalid, expired, or revoked.
+
+- **Auth:** Public (no session required)
+- **Response `200 OK`** (`Cache-Control: no-store`):
+
+```json
+{
+  "link": {
+    "permission": "download",
+    "expiresAt": "2026-12-20T12:00:00.000Z"
+  },
+  "file": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "originalName": "report.pdf",
+    "mimeType": "application/pdf",
+    "sizeBytes": 24812,
+    "sha256": "...",
+    "isEncrypted": true,
+    "createdAt": "2026-12-05T10:00:00.000Z"
+  }
+}
+```
+
+- **Errors:** `404` `{ "error": "Not found" }`, `429` `{ "error": "Too many requests, please try again later." }`
+
+### `GET /api/public/links/:token/download` — **Implemented (Phase 5)**
+
+Public, strictly rate-limited (`30 req / 15 min / IP`) endpoint that hashes `:token`, verifies the link is active and has `"download"` permission, runs the decrypt + AES-GCM + SHA-256 verification pipeline, atomically increments `accessCount` (re-checking active status), audits `LINK_ACCESS` (`operation: "download"`), and streams the plaintext as an attachment. Returns `404` and logs `ACCESS_DENIED` on `"view"`-only links.
+
+- **Auth:** Public (requires active `"download"` link)
+- **Response Headers:**
+  - `Content-Type: <stored mimeType>`
+  - `Content-Disposition: attachment; filename="<asciiFallback>"; filename*=UTF-8''<encodedName>`
+  - `X-Content-Type-Options: nosniff`
+  - `Cache-Control: no-store`
+  - `Content-Length: <plaintext byte length>`
+- **Errors:** `404` `{ "error": "Not found" }`, `429` `{ "error": "Too many requests, please try again later." }`, `500` `{ "error": "File integrity verification failed" }` (audits `INTEGRITY_FAILURE` without incrementing `accessCount`)
+
+### `GET /api/public/links/:token/preview` — **Implemented (Phase 5)**
+
+Public, strictly rate-limited (`30 req / 15 min / IP`) inline preview endpoint for active `"view"` and `"download"` links. Enforces the same 10-type `PREVIEWABLE_MIME_TYPES` allowlist as `GET /api/files/:id/preview` (`415` for legacy `.doc`/`.xls`/`.ppt` and active web formats without touching storage), runs decrypt + SHA-256 verification, atomically increments `accessCount`, audits `LINK_ACCESS` (`operation: "preview"`), and serves inline with a restrictive sandbox CSP.
+
+- **Auth:** Public (requires active `"view"` or `"download"` link)
+- **Response Headers:**
+  - `Content-Type: <stored mimeType>` (appends `; charset=utf-8` for `text/plain` and `text/csv`)
+  - `Content-Disposition: inline; filename="<asciiFallback>"; filename*=UTF-8''<encodedName>`
+  - `X-Content-Type-Options: nosniff`
+  - `Cache-Control: no-store`
+  - `Content-Security-Policy: default-src 'none'; sandbox`
+  - `Content-Length: <plaintext byte length>`
+- **Errors:** `404` `{ "error": "Not found" }`, `415` `{ "error": "Preview is not supported for this file type" }`, `429` `{ "error": "Too many requests, please try again later." }`, `500` `{ "error": "File integrity verification failed" }`
 
 ---
 
