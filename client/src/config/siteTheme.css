@@ -1,0 +1,115 @@
+@import "@fontsource/google-sans/400.css";
+@import "@fontsource/google-sans/500.css";
+@import "@fontsource/google-sans/600.css";
+@import "@fontsource/google-sans/700.css";
+@import "@fontsource-variable/manrope";
+
+:root {
+  color-scheme: dark;
+  --site-font-body: "Manrope Variable", "Google Sans", "Poppins", sans-serif;
+  --site-font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  --site-page: #020314;
+  --site-page-mid: #050511;
+  --site-page-edge: #07332f;
+  --site-chrome: #1c1c1e;
+  --site-overlay: #000;
+  --site-panel: #101c21;
+  --site-field: #080f13;
+  --site-terminal: #0d1117;
+
+  --site-foreground: #fff;
+  --site-muted: #cbd5e1;
+  --site-subtle: #9ca3af;
+  --site-placeholder: #94a3b8;
+  --site-brand: #0d5d56;
+  --site-on-brand: #fff;
+  --site-accent: #43d9bd;
+  --site-accent-hover: #70e6cf;
+  --site-on-accent: #062822;
+  --site-danger: #fb7185;
+  --site-danger-strong: #f43f5e;
+  --site-danger-text: #fecdd3;
+  --site-feature-card-height: 18rem;
+}
+
+@theme inline {
+  --font-sans: var(--site-font-body);
+  --font-mono: var(--site-font-mono);
+  --color-page: var(--site-page);
+  --color-chrome: var(--site-chrome);
+  --color-overlay: var(--site-overlay);
+  --color-panel: var(--site-panel);
+  --color-field: var(--site-field);
+  --color-terminal: var(--site-terminal);
+  --color-foreground: var(--site-foreground);
+  --color-muted: var(--site-muted);
+  --color-subtle: var(--site-subtle);
+  --color-placeholder: var(--site-placeholder);
+  --color-brand: var(--site-brand);
+  --color-on-brand: var(--site-on-brand);
+  --color-accent: var(--site-accent);
+  --color-accent-hover: var(--site-accent-hover);
+  --color-on-accent: var(--site-on-accent);
+  --color-danger: var(--site-danger);
+  --color-danger-strong: var(--site-danger-strong);
+  --color-danger-text: var(--site-danger-text);
+}
+
+@utility site-backdrop {
+  background-image:
+    radial-gradient(
+      ellipse at 0% 110%,
+      color-mix(in srgb, var(--site-brand) 90%, transparent) 0%,
+      transparent 45%
+    ),
+    radial-gradient(
+      ellipse at 100% 110%,
+      color-mix(in srgb, var(--site-brand) 90%, transparent) 0%,
+      transparent 45%
+    ),
+    linear-gradient(
+      to bottom,
+      var(--site-page) 0%,
+      var(--site-page-mid) 75%,
+      var(--site-page-edge) 95%,
+      var(--site-brand) 110%
+    );
+}
+
+@utility type-hero {
+  @apply text-4xl leading-tight font-semibold tracking-tight sm:text-5xl lg:text-7xl;
+}
+
+@utility type-page-title {
+  @apply text-4xl font-semibold tracking-tight sm:text-5xl;
+}
+
+@utility type-panel-title {
+  @apply text-3xl font-semibold tracking-tight sm:text-4xl;
+}
+
+@utility type-card-title {
+  @apply text-xl font-semibold;
+}
+
+@utility type-card-copy {
+  @apply text-base leading-7 text-muted;
+}
+
+@utility type-section-copy {
+  @apply text-base leading-relaxed text-muted sm:text-lg;
+}
+
+@utility type-hero-copy {
+  @apply text-xl leading-relaxed text-subtle sm:text-2xl;
+}
+
+@utility type-button {
+  @apply text-base font-semibold sm:text-lg;
+}
+
+@utility feature-card {
+  @apply rounded-2xl border border-foreground/10 bg-panel/55 p-7 sm:p-9;
+  min-height: var(--site-feature-card-height);
+}

@@ -11,10 +11,12 @@ import Services from "./pages/Services";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
 import Faqs from "./pages/Faqs";
+import Settings from "./pages/Settings";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 import NotFound from "./pages/NotFound";
 
+// Connects public pages and protected workspaces to the shared layout.
 export default function App() {
   return (
     <Routes>
@@ -26,6 +28,7 @@ export default function App() {
         <Route path="about" element={<About />} />
         <Route path="contact" element={<Contact />} />
         <Route path="faqs" element={<Faqs />} />
+        <Route path="settings" element={<Settings />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
 

@@ -1,84 +1,75 @@
-import { navigationItems } from "../config/siteContent";
 import HeroHeading, { GreenText } from "../components/text/HeroHeading";
 import Tagline from "../components/Tagline";
-import NormalText from "../components/text/NormalText";
-import VerificationBadge from "../components/VerificationBadge";
+import TypewrittenText from "../components/text/TypewrittenText";
 import Button from "../components/Button";
 import BinaryBackground from "../components/BinaryBackground";
+import VerificationBadge from "../components/VerificationBadge";
+import { navigationItems, siteContent } from "../config/siteContent";
+import { ServicesContent } from "./Services";
+import { AboutContent } from "./About";
+import { ContactContent } from "./Contact";
+import { FaqsContent } from "./Faqs";
 
-import { FiShield, FiBook } from "react-icons/fi";
+import { PiCompassDuotone, PiFolderLockDuotone } from "react-icons/pi";
+
+const { hero } = siteContent;
 
 const styles = {
-  page: "relative isolate text-base text-white",
-  content: "relative z-10",
-  home: "flex flex-col items-center justify-start min-h-[125vh] scroll-mt-24 px-8 pb-8 pt-[18vh]",
-  heroContainer:
-    "flex flex-col gap-6 justify-center items-center h-fit w-full lg:w-[50%] text-center",
-  description: "px-4",
-  buttons: "flex flex-wrap justify-center gap-3 my-4",
-  section: "min-h-[125vh] scroll-mt-24 px-8 py-32",
-  heading: "text-center text-4xl font-bold",
+  page: "relative isolate text-base text-foreground",
+  content: "landing-sections relative z-10",
+  home: "public-section mx-auto flex max-w-[50rem] flex-col items-center gap-5 text-center",
+  heading: "grid w-full justify-items-center gap-2.5",
+  description: "w-full",
+  buttons: "mt-2 flex flex-wrap justify-center gap-3",
 };
 
-const homeSection = navigationItems[0];
-
-const additionalSections = navigationItems.filter(
-  (item) => item.id !== homeSection.id,
-);
-
+// Renders the landing hero and the sections linked from the main navigation.
 export default function Landing() {
   return (
     <div className={styles.page}>
-      <BinaryBackground color="#43d9bd" spacing={20} radius={200} />
+      <BinaryBackground spacing={20} radius={200} />
 
       <div className={styles.content}>
         <section
-          id={homeSection.id}
-          aria-label={homeSection.label}
+          id="home"
+          aria-label={navigationItems[0].label}
           className={styles.home}
         >
-          <div className={styles.heroContainer}>
-            <Tagline>Zero-Knowledge Verification Architecture</Tagline>
+          <header className={styles.heading}>
+            <Tagline>{hero.tagline}</Tagline>
 
             <HeroHeading>
-              Built for Paranoia.
+              {hero.headline}
               <br />
-              <GreenText>Engineered for Trust.</GreenText>
+              <GreenText>{hero.highlightedHeadline}</GreenText>
             </HeroHeading>
+          </header>
 
-            <div className={styles.description}>
-              <NormalText>
-                Keep sensitive information protected, manage permissions with
-                ease, and share with confidence with Lockbox.
-              </NormalText>
-            </div>
-
-            <div className={styles.buttons}>
-              <Button variant="plain" icon={<FiBook />}>
-                Our Cryptography Thesis
-              </Button>
-
-              <Button variant="solid" icon={<FiShield />}>
-                View Audit Reports 2026
-              </Button>
-            </div>
-
-            <VerificationBadge value="0x4f8b2d...91e3_SHA3_512_SECURE_ENCLAVE" />
+          <div className={styles.description}>
+            <TypewrittenText key={hero.description} text={hero.description} />
           </div>
+
+          <div className={styles.buttons}>
+            <Button icon={<PiFolderLockDuotone />} href={hero.workspace.href}>
+              {hero.workspace.label}
+            </Button>
+
+            <Button
+              variant="plain"
+              icon={<PiCompassDuotone />}
+              href={hero.features.href}
+            >
+              {hero.features.label}
+            </Button>
+          </div>
+
+          <VerificationBadge {...hero.verification} />
         </section>
 
-        {additionalSections.map(({ id, label }) => (
-          <section
-            key={id}
-            id={id}
-            aria-labelledby={`${id}-heading`}
-            className={styles.section}
-          >
-            <h2 id={`${id}-heading`} className={styles.heading}>
-              {label}
-            </h2>
-          </section>
-        ))}
+        <ServicesContent embedded />
+        <AboutContent embedded />
+        <ContactContent embedded />
+        <FaqsContent embedded />
       </div>
     </div>
   );

@@ -2,24 +2,10 @@ import { useState } from "react";
 import { authClient } from "../../lib/auth-client";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
-import GoogleLoginButton from "../components/GoogleLoginButton";
+import Auth, { AuthField } from "../components/Auth";
+import { siteContent } from "../config/siteContent";
 
-const styles = {
-  page: "flex flex-1 items-center justify-center px-6 py-16",
-  container:
-    "flex flex-col gap-6 shadow-sm p-12 rounded-4xl justify-center items-center bg-[#1c1c1e] text-white",
-  header: "flex flex-col gap-2 items-center",
-  title: "text-2xl font-bold",
-  subtitle: "text-slate-300",
-  form: "flex flex-col gap-12",
-  fields: "flex flex-col gap-4",
-  field: "flex flex-col",
-  label: "text-[1.2rem]",
-  input: "w-80 border-slate-300 border-2 h-8 rounded-md p-2",
-  submit:
-    "bg-[rgb(13,93,86)] text-white rounded-md py-2 cursor-pointer hover:bg-[rgba(13,93,86,0.9)]",
-};
-
+// Creates an account and redirects when the session becomes available.
 export default function Signup() {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -57,81 +43,43 @@ export default function Signup() {
   };
 
   return (
-    <div className={styles.page}>
-      <div className={styles.container}>
-        <div className={styles.header}>
-          <h1 className={styles.title}>Signup</h1>
-          <p className={styles.subtitle}>
-            Enter your details to create an account
-          </p>
-        </div>
-
-        <form className={styles.form} onSubmit={(e) => handleSubmit(e)}>
-          <div className={styles.fields}>
-            <div className={styles.field}>
-              <label htmlFor="name" className={styles.label}>
-                Name
-              </label>
-              <input
-                id="name"
-                name="name"
-                type="text"
-                autoComplete="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className={styles.input}
-                minLength={3}
-                required
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="email" className={styles.label}>
-                Email
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={styles.input}
-                required
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="password" className={styles.label}>
-                Password
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={styles.input}
-                minLength={8}
-                required
-              />
-            </div>
-          </div>
-
-          {error && <p>{error}</p>}
-
-          <button type="submit" className={styles.submit}>
-            {loading ? (
-              <span className="inline-block size-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-            ) : (
-              "Sign up"
-            )}
-          </button>
-        </form>
-
-        <GoogleLoginButton />
-      </div>
-    </div>
+    <Auth
+      title={siteContent.auth.signup.heading}
+      submitLabel={siteContent.auth.signup.submitLabel}
+      onSubmit={handleSubmit}
+      loading={loading}
+      error={error}
+      wide
+    >
+      <AuthField
+        id="name"
+        label={siteContent.auth.fields.name}
+        type="text"
+        autoComplete="name"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        minLength={3}
+        required
+      />
+      <AuthField
+        id="email"
+        label={siteContent.auth.fields.email}
+        type="email"
+        autoComplete="email"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        required
+      />
+      <AuthField
+        id="password"
+        label={siteContent.auth.fields.password}
+        type="password"
+        autoComplete="new-password"
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        minLength={8}
+        required
+      />
+    </Auth>
   );
 }

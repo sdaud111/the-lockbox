@@ -8,6 +8,7 @@ import { useAuth } from "../context/useAuth";
 import { authClient } from "../../lib/auth-client";
 
 vi.mock("../context/useAuth", () => ({ useAuth: vi.fn() }));
+vi.mock("../components/BinaryBackground", () => ({ default: () => null }));
 vi.mock("../../lib/auth-client", () => ({
   authClient: { signIn: { email: vi.fn(), social: vi.fn() } },
 }));

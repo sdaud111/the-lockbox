@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import { getInitialTheme, applyTheme } from "../utils/theme";
+import { siteContent } from "../config/siteContent";
 
+// Presents the target appearance for the theme toggle.
 export default function ThemeToggle() {
   const [isDark, setIsDark] = useState(getInitialTheme);
+  const option = isDark
+    ? siteContent.settings.switchToLight
+    : siteContent.settings.switchToDark;
 
   useEffect(() => {
     applyTheme(isDark);
@@ -17,11 +22,10 @@ export default function ThemeToggle() {
     <button
       type="button"
       onClick={toggleTheme}
-      className="rounded-lg bg-gray-200 px-4 py-2 text-gray-900 transition-colors hover:bg-gray-300 
-      dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700"
-      aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}
+      className="rounded-lg bg-panel px-4 py-2 text-foreground transition-colors hover:bg-foreground/10"
+      aria-label={option.label}
     >
-      {isDark ? "☀️ Light Mode" : "🌙 Dark Mode"}
+      {option.text}
     </button>
   );
 }

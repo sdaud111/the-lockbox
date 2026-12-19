@@ -1,28 +1,31 @@
 import { useEffect, useState } from "react";
+import { FiSettings } from "react-icons/fi";
 import { useLocation } from "react-router-dom";
 
 import BrandLogo from "./BrandLogo";
+import Button from "./Button";
 import UnderlineLink from "./UnderlineLink";
-import { navigationItems, authLinks } from "../config/siteContent";
+import { navigationItems, authLinks, siteContent } from "../config/siteContent";
 import SignoutButton from "./SignoutButton";
 import { useAuth } from "../context/useAuth";
-import ThemeToggle from "./ThemeToggle";
 
 const styles = {
-  text: "text-base leading-6",
-  menuText: "text-base leading-6",
+  menuText: "text-sm leading-6 xl:text-base",
   header:
-    "fixed inset-x-0 top-0 z-50 flex h-24 items-center justify-between border-b border-white/10 bg-black/70 px-8 text-white backdrop-blur-md",
-  logo: "h-18",
-  navigation: "flex gap-8 rounded-full border-2 border-[#ffffff40] px-4 py-2",
-  authContainer: "flex items-center gap-4",
-  authLink:
-    "rounded-lg py-4 text-white transition-colors duration-500 ease-linear",
-  solid:
-    "border border-[#0d5d56] bg-[#0d5d56] px-12 hover:bg-transparent focus-visible:bg-transparent",
-  plain: "bg-transparent px-8 hover:bg-[#0d5d56] focus-visible:bg-[#0d5d56]",
+    "fixed inset-x-0 top-0 z-50 grid h-24 grid-cols-[auto_minmax(0,1fr)] grid-rows-[1fr_auto] items-center gap-x-2 border-b border-foreground/10 bg-overlay/70 px-3 text-foreground backdrop-blur-md sm:gap-x-4 sm:px-6 xl:grid-cols-[1fr_auto_1fr] xl:grid-rows-1 xl:px-8",
+  logo: "h-10 max-w-20 sm:h-12 sm:max-w-none xl:h-18",
+  navigation:
+    "order-3 col-span-2 mx-auto mb-2 flex max-w-full gap-1 overflow-x-auto rounded-full border border-foreground/25 px-1 sm:gap-3 sm:px-3 xl:order-2 xl:col-span-1 xl:mb-0 xl:gap-4 xl:border-2 xl:px-4 xl:py-1",
+  actions:
+    "order-2 flex items-center gap-1 justify-self-end sm:gap-3 xl:order-3",
+  authContainer: "flex items-center gap-1 sm:gap-3",
+  settingsLink:
+    "grid size-10 shrink-0 place-items-center rounded-lg text-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+  plain:
+    "hover:bg-brand hover:text-on-brand focus-visible:bg-brand focus-visible:text-on-brand",
 };
 
+// Displays section links and the available account actions.
 export default function Navbar() {
   const { pathname } = useLocation();
   const isLandingPage = pathname === "/";
@@ -32,6 +35,7 @@ export default function Navbar() {
   useEffect(() => {
     if (!isLandingPage) return;
 
+    // Highlights the last landing section to reach the header.
     function updateActiveSection() {
       let currentSection = "home";
 
@@ -59,14 +63,14 @@ export default function Navbar() {
     };
   }, [isLandingPage]);
 
-  // RETURN LOADING SPINNER
-  if (isPending) return null;
-
   return (
-    <header className={`${styles.header} ${styles.text}`}>
+    <header className={styles.header}>
       <BrandLogo href="/" className={styles.logo} />
 
-      <nav aria-label="Main navigation" className={styles.navigation}>
+      <nav
+        aria-label={siteContent.mainNavigationLabel}
+        className={styles.navigation}
+      >
         {navigationItems.map((item) => (
           <UnderlineLink
             key={item.id}
@@ -81,25 +85,38 @@ export default function Navbar() {
         ))}
       </nav>
 
-      <ThemeToggle />
+      <div className={styles.actions}>
+        <a
+          href={siteContent.settings.href}
+          aria-label={siteContent.settings.heading}
+          title={siteContent.settings.heading}
+          aria-current={
+            pathname === siteContent.settings.href ? "page" : undefined
+          }
+          className={`${styles.settingsLink} ${styles.plain} aria-[current=page]:bg-brand aria-[current=page]:text-on-brand`}
+        >
+          <FiSettings aria-hidden="true" />
+        </a>
 
-      {user ? (
-        <SignoutButton />
-      ) : (
-        <div className={styles.authContainer}>
-          {authLinks.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className={`${styles.authLink} ${styles.text} ${
-                item.variant === "solid" ? styles.solid : styles.plain
-              }`}
-            >
-              {item.label}
-            </a>
+        {!isPending &&
+          (user ? (
+            <SignoutButton />
+          ) : (
+            <div className={styles.authContainer}>
+              {authLinks.map((item) => (
+                <Button
+                  key={item.href}
+                  href={item.href}
+                  variant={item.variant}
+                  compact
+                  pill
+                >
+                  {item.label}
+                </Button>
+              ))}
+            </div>
           ))}
-        </div>
-      )}
+      </div>
     </header>
   );
 }

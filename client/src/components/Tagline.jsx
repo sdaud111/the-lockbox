@@ -1,18 +1,15 @@
 const styles = {
   container:
-    "self-center flex flex-row items-center px-4 py-4 gap-3 rounded-3xl bg-[#1c1c1e]/80 w-fit shadow shadow-sm",
-  text: "text-[14px] font-normal uppercase tracking-wider",
-  bullet: "h-2.5 w-2.5 bg-current rounded-full shrink-0",
+    "flex w-fit items-center gap-2.5 self-center rounded-full bg-chrome/80 px-6 py-2 text-accent shadow-sm sm:px-8",
+  text: "text-sm leading-tight font-normal tracking-[0.13em] uppercase",
+  bullet: "size-2 shrink-0 rounded-full bg-current",
 };
 
-export default function Tagline(
-  { children },
-  color = "#43d9bd",
-  isBullet = true,
-) {
+// Displays the short label above the landing headline.
+export default function Tagline({ children }) {
   return (
-    <div className={styles.container} style={{ color }}>
-      {isBullet && <span className={styles.bullet} aria-hidden="true" />}
+    <div className={styles.container}>
+      <span className={styles.bullet} aria-hidden="true" />
       <span className={styles.text}>{children}</span>
     </div>
   );
