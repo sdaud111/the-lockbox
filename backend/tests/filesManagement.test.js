@@ -4,7 +4,7 @@ import request from "supertest";
 import app from "../app.js";
 import { auth } from "../auth.js";
 import { db } from "../db/index.js";
-import { auditLogs, files } from "../db/schema.js";
+import { auditLogs, fileShares, files } from "../db/schema.js";
 import {
   PUBLIC_FILE_COLUMNS,
   buildAttachmentDisposition,
@@ -83,11 +83,15 @@ function buildEncryptedFileFixture(overrides = {}) {
   return { row, ciphertext: encrypted.ciphertext, plaintext };
 }
 
-function mockSelectSingleFile(rows) {
+function mockSelectSingleFile(rows, shareRows = []) {
   return mock.method(db, "select", () => ({
-    from: () => ({
+    from: (table) => ({
       where: () => ({
-        limit: async () => rows,
+        limit: async () => {
+          if (table === files) return rows;
+          if (table === fileShares) return shareRows;
+          throw new Error("Unexpected table");
+        },
       }),
     }),
   }));
@@ -217,13 +221,7 @@ describe("GET /api/files/:id", () => {
   it("returns 404 and logs ACCESS_DENIED when a non-owner requests an existing file", async () => {
     mockSession({ id: "attacker-999", role: "user" });
     const insertedAudits = mockAuditInsert();
-    mock.method(db, "select", () => ({
-      from: () => ({
-        where: () => ({
-          limit: async () => [buildFullFileRow({ ownerId: "owner-123" })],
-        }),
-      }),
-    }));
+    mockSelectSingleFile([buildFullFileRow({ ownerId: "owner-123" })]);
 
     const res = await request(app).get(`/api/files/${FILE_ID}`);
 
@@ -237,16 +235,10 @@ describe("GET /api/files/:id", () => {
     assert.equal(insertedAudits[0].success, false);
   });
 
-  it("returns 200 with sanitized metadata for the file owner", async () => {
+  it("returns 200 with sanitized metadata and owner permission for the file owner", async () => {
     mockSession({ id: "user-123", role: "user" });
     const fullRow = buildFullFileRow({ ownerId: "user-123" });
-    mock.method(db, "select", () => ({
-      from: () => ({
-        where: () => ({
-          limit: async () => [fullRow],
-        }),
-      }),
-    }));
+    mockSelectSingleFile([fullRow]);
 
     const res = await request(app).get(`/api/files/${FILE_ID}`);
 
@@ -261,6 +253,7 @@ describe("GET /api/files/:id", () => {
         isEncrypted: fullRow.isEncrypted,
         createdAt: fullRow.createdAt,
       },
+      permission: "owner",
     });
     for (const hidden of HIDDEN_FIELDS) {
       assert.equal(hidden in res.body.file, false);

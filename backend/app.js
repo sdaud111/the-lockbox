@@ -29,6 +29,7 @@ app.use(
   cors({
     origin: CLIENT_URL,
     credentials: true,
+    exposedHeaders: ["Content-Disposition"],
   }),
 );
 

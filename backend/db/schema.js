@@ -10,6 +10,7 @@ import {
   jsonb,
   integer,
   char,
+  unique,
 } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
@@ -181,17 +182,78 @@ export const files = pgTable(
   ],
 );
 
+export const SHARE_PERMISSIONS = Object.freeze(["view", "download"]);
+
+export const sharePermission = pgEnum("share_permission", SHARE_PERMISSIONS);
+
+export const fileShares = pgTable(
+  "file_shares",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    fileId: uuid("file_id")
+      .notNull()
+      .references(() => files.id, { onDelete: "cascade" }),
+    sharedWithUserId: text("shared_with_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sharedByUserId: text("shared_by_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    permission: sharePermission("permission").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    unique("file_shares_file_id_shared_with_user_id_unique").on(
+      table.fileId,
+      table.sharedWithUserId,
+    ),
+    index("file_shares_sharedWithUserId_createdAt_idx").on(
+      table.sharedWithUserId,
+      table.createdAt,
+    ),
+    index("file_shares_sharedByUserId_idx").on(table.sharedByUserId),
+  ],
+);
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
   files: many(files),
   auditLogs: many(auditLogs),
+  receivedShares: many(fileShares, { relationName: "shareRecipient" }),
+  grantedShares: many(fileShares, { relationName: "shareGrantor" }),
 }));
 
-export const filesRelations = relations(files, ({ one }) => ({
+export const filesRelations = relations(files, ({ one, many }) => ({
   owner: one(user, {
     fields: [files.ownerId],
     references: [user.id],
+  }),
+  shares: many(fileShares),
+}));
+
+export const fileSharesRelations = relations(fileShares, ({ one }) => ({
+  file: one(files, {
+    fields: [fileShares.fileId],
+    references: [files.id],
+  }),
+  sharedWithUser: one(user, {
+    fields: [fileShares.sharedWithUserId],
+    references: [user.id],
+    relationName: "shareRecipient",
+  }),
+  sharedByUser: one(user, {
+    fields: [fileShares.sharedByUserId],
+    references: [user.id],
+    relationName: "shareGrantor",
   }),
 }));
 

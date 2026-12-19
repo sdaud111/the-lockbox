@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import express from "express";
 import request from "supertest";
 import { db } from "../db/index.js";
+import { fileShares, files } from "../db/schema.js";
 import {
   isValidUuid,
   validateUuidParam,
@@ -14,11 +15,15 @@ import {
 
 const VALID_UUID = "550e8400-e29b-41d4-a716-446655440000";
 
-function mockDbSelectSingle(rows) {
+function mockDbSelect({ fileRows = [], shareRows = [] } = {}) {
   return mock.method(db, "select", () => ({
-    from: () => ({
+    from: (table) => ({
       where: () => ({
-        limit: async () => rows,
+        limit: async () => {
+          if (table === files) return fileRows;
+          if (table === fileShares) return shareRows;
+          throw new Error("Unexpected table");
+        },
       }),
     }),
   }));
@@ -89,7 +94,7 @@ describe("access.service", () => {
   });
 
   it("returns missing state when no file record exists", async () => {
-    mockDbSelectSingle([]);
+    mockDbSelect({ fileRows: [] });
 
     assert.deepEqual(await getAuthorizedFile("user-1", VALID_UUID), {
       file: null,
@@ -99,21 +104,47 @@ describe("access.service", () => {
     assert.equal(await getFileAccess("user-1", VALID_UUID), null);
   });
 
-  it("returns owner permission and the file record for the file owner", async () => {
+  it("returns owner permission without querying file_shares for the file owner", async () => {
     const row = { id: VALID_UUID, ownerId: "user-1", originalName: "doc.pdf" };
-    mockDbSelectSingle([row]);
+    const select = mockDbSelect({ fileRows: [row], shareRows: [] });
 
     assert.deepEqual(await getAuthorizedFile("user-1", VALID_UUID), {
       file: row,
       permission: "owner",
       exists: true,
     });
+    assert.equal(select.mock.callCount(), 1);
     assert.equal(await getFileAccess("user-1", VALID_UUID), "owner");
+    assert.equal(select.mock.callCount(), 2);
   });
 
-  it("returns exists=true with null file and permission for a non-owner", async () => {
+  it("returns view permission and file for an active view share", async () => {
     const row = { id: VALID_UUID, ownerId: "owner-1", originalName: "doc.pdf" };
-    mockDbSelectSingle([row]);
+    mockDbSelect({ fileRows: [row], shareRows: [{ permission: "view" }] });
+
+    assert.deepEqual(await getAuthorizedFile("recipient-1", VALID_UUID), {
+      file: row,
+      permission: "view",
+      exists: true,
+    });
+    assert.equal(await getFileAccess("recipient-1", VALID_UUID), "view");
+  });
+
+  it("returns download permission and file for an active download share", async () => {
+    const row = { id: VALID_UUID, ownerId: "owner-1", originalName: "doc.pdf" };
+    mockDbSelect({ fileRows: [row], shareRows: [{ permission: "download" }] });
+
+    assert.deepEqual(await getAuthorizedFile("recipient-1", VALID_UUID), {
+      file: row,
+      permission: "download",
+      exists: true,
+    });
+    assert.equal(await getFileAccess("recipient-1", VALID_UUID), "download");
+  });
+
+  it("returns exists=true with null file and permission when no active share exists", async () => {
+    const row = { id: VALID_UUID, ownerId: "owner-1", originalName: "doc.pdf" };
+    mockDbSelect({ fileRows: [row], shareRows: [] });
 
     const result = await getAuthorizedFile("other-user", VALID_UUID);
     assert.deepEqual(result, {

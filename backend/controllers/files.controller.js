@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { files } from "../db/schema.js";
+import { fileShares, files, user } from "../db/schema.js";
 import { accessService } from "../services/access.service.js";
 import { cryptoService } from "../services/crypto.service.js";
 import {
@@ -22,6 +22,22 @@ export const PUBLIC_FILE_COLUMNS = Object.freeze({
   createdAt: files.createdAt,
 });
 
+export const PREVIEWABLE_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "application/pdf",
+  "text/plain",
+  "text/csv",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+]);
+
+const UTF8_TEXT_MIME_TYPES = new Set(["text/plain", "text/csv"]);
+const PREVIEW_SANDBOX_CSP = "default-src 'none'; sandbox";
+
 // Projects a file record down to the safe metadata fields exposed to clients.
 function toPublicFile(file) {
   return {
@@ -35,8 +51,8 @@ function toPublicFile(file) {
   };
 }
 
-// Builds a safe RFC 6266/5987 Content-Disposition attachment header value.
-export function buildAttachmentDisposition(filename) {
+// Builds a safe RFC 6266/5987 Content-Disposition header value.
+export function buildContentDisposition(type, filename) {
   const raw = String(filename ?? "download");
   const safeFallback =
     raw
@@ -47,7 +63,12 @@ export function buildAttachmentDisposition(filename) {
     /[!'()*]/g,
     (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-  return `attachment; filename="${safeFallback}"; filename*=UTF-8''${encoded}`;
+  return `${type}; filename="${safeFallback}"; filename*=UTF-8''${encoded}`;
+}
+
+// Builds a safe RFC 6266/5987 Content-Disposition attachment header value.
+export function buildAttachmentDisposition(filename) {
+  return buildContentDisposition("attachment", filename);
 }
 
 // Audits unauthorized access to an existing file and responds with a uniform 404.
@@ -156,9 +177,46 @@ export async function listFiles(req, res) {
   return res.status(200).json({ files: ownedFiles });
 }
 
-// Returns sanitized metadata for a single file the caller is authorized to view.
+// Lists files actively shared with the authenticated user.
+export async function listSharedWithMe(req, res) {
+  const now = new Date();
+  const sharedFiles = await db
+    .select({
+      id: files.id,
+      originalName: files.originalName,
+      mimeType: files.mimeType,
+      sizeBytes: files.sizeBytes,
+      sha256: files.sha256,
+      isEncrypted: files.isEncrypted,
+      createdAt: files.createdAt,
+      shareId: fileShares.id,
+      permission: fileShares.permission,
+      expiresAt: fileShares.expiresAt,
+      sharedAt: fileShares.createdAt,
+      owner: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+      },
+    })
+    .from(fileShares)
+    .innerJoin(files, eq(fileShares.fileId, files.id))
+    .innerJoin(user, eq(files.ownerId, user.id))
+    .where(
+      and(
+        eq(fileShares.sharedWithUserId, req.user.id),
+        isNull(fileShares.revokedAt),
+        or(isNull(fileShares.expiresAt), gt(fileShares.expiresAt, now)),
+      ),
+    )
+    .orderBy(desc(fileShares.createdAt));
+
+  return res.status(200).json({ files: sharedFiles });
+}
+
+// Returns sanitized metadata and caller permission for a single authorized file.
 export async function getFileById(req, res) {
-  const { file, exists } = await accessService.getAuthorizedFile(
+  const { file, permission, exists } = await accessService.getAuthorizedFile(
     req.user.id,
     req.params.id,
   );
@@ -167,7 +225,7 @@ export async function getFileById(req, res) {
     return denyFileAccess(req, res, exists);
   }
 
-  return res.status(200).json({ file: toPublicFile(file) });
+  return res.status(200).json({ file: toPublicFile(file), permission });
 }
 
 // Decrypts, verifies, and streams a file as an attachment download.
@@ -179,7 +237,12 @@ export async function downloadFile(req, res) {
   const canDownload = permission === "owner" || permission === "download";
 
   if (!file || !canDownload) {
-    return denyFileAccess(req, res, exists);
+    return denyFileAccess(
+      req,
+      res,
+      exists,
+      file ? "insufficient_permission" : "not_authorized",
+    );
   }
 
   let plaintext;
@@ -215,6 +278,68 @@ export async function downloadFile(req, res) {
   res.set("Content-Disposition", buildAttachmentDisposition(file.originalName));
   res.set("X-Content-Type-Options", "nosniff");
   res.set("Cache-Control", "no-store");
+  res.set("Content-Length", String(plaintext.length));
+  return res.status(200).send(plaintext);
+}
+
+// Decrypts, verifies, and serves an allowlisted file inline with a sandbox CSP.
+export async function previewFile(req, res) {
+  const { file, exists } = await accessService.getAuthorizedFile(
+    req.user.id,
+    req.params.id,
+  );
+
+  if (!file) {
+    return denyFileAccess(req, res, exists);
+  }
+
+  if (!PREVIEWABLE_MIME_TYPES.has(file.mimeType)) {
+    return res
+      .status(415)
+      .json({ error: "Preview is not supported for this file type" });
+  }
+
+  let plaintext;
+  try {
+    ({ plaintext } = await fileContentService.fetchAndVerifyFile(file));
+  } catch (err) {
+    if (err instanceof FileIntegrityError) {
+      await logEvent(req, "INTEGRITY_FAILURE", {
+        resourceType: "file",
+        resourceId: file.id,
+        success: false,
+        details: { operation: "preview", reason: err.reason },
+      });
+      return res
+        .status(500)
+        .json({ error: "File integrity verification failed" });
+    }
+    throw err;
+  }
+
+  await logEvent(req, "FILE_PREVIEW", {
+    resourceType: "file",
+    resourceId: file.id,
+    success: true,
+    details: {
+      fileName: file.originalName,
+      mimeType: file.mimeType,
+      sizeBytes: plaintext.length,
+    },
+  });
+
+  const contentType = UTF8_TEXT_MIME_TYPES.has(file.mimeType)
+    ? `${file.mimeType}; charset=utf-8`
+    : file.mimeType;
+
+  res.set("Content-Type", contentType);
+  res.set(
+    "Content-Disposition",
+    buildContentDisposition("inline", file.originalName),
+  );
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("Cache-Control", "no-store");
+  res.set("Content-Security-Policy", PREVIEW_SANDBOX_CSP);
   res.set("Content-Length", String(plaintext.length));
   return res.status(200).send(plaintext);
 }
