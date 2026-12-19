@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { files } from "../db/schema.js";
 import { accessService } from "../services/access.service.js";
 import { cryptoService } from "../services/crypto.service.js";
+import {
+  FileIntegrityError,
+  fileContentService,
+} from "../services/fileContent.service.js";
 import { storageService } from "../services/storage.service.js";
 import { validateUploadedFile } from "../services/fileValidation.service.js";
 import { logEvent } from "../services/audit.service.js";
@@ -29,6 +33,34 @@ function toPublicFile(file) {
     isEncrypted: file.isEncrypted,
     createdAt: file.createdAt,
   };
+}
+
+// Builds a safe RFC 6266/5987 Content-Disposition attachment header value.
+export function buildAttachmentDisposition(filename) {
+  const raw = String(filename ?? "download");
+  const safeFallback =
+    raw
+      .replace(/[\r\n"\\]/g, "_")
+      .replace(/[^\x20-\x7e]/g, "_")
+      .trim() || "download";
+  const encoded = encodeURIComponent(raw).replace(
+    /[!'()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${safeFallback}"; filename*=UTF-8''${encoded}`;
+}
+
+// Audits unauthorized access to an existing file and responds with a uniform 404.
+async function denyFileAccess(req, res, exists, reason = "not_authorized") {
+  if (exists) {
+    await logEvent(req, "ACCESS_DENIED", {
+      resourceType: "file",
+      resourceId: req.params.id,
+      success: false,
+      details: { reason },
+    });
+  }
+  return res.status(404).json({ error: "Not found" });
 }
 
 /**
@@ -132,16 +164,120 @@ export async function getFileById(req, res) {
   );
 
   if (!file) {
-    if (exists) {
-      await logEvent(req, "ACCESS_DENIED", {
-        resourceType: "file",
-        resourceId: req.params.id,
-        success: false,
-        details: { reason: "not_authorized" },
-      });
-    }
-    return res.status(404).json({ error: "Not found" });
+    return denyFileAccess(req, res, exists);
   }
 
   return res.status(200).json({ file: toPublicFile(file) });
+}
+
+// Decrypts, verifies, and streams a file as an attachment download.
+export async function downloadFile(req, res) {
+  const { file, permission, exists } = await accessService.getAuthorizedFile(
+    req.user.id,
+    req.params.id,
+  );
+  const canDownload = permission === "owner" || permission === "download";
+
+  if (!file || !canDownload) {
+    return denyFileAccess(req, res, exists);
+  }
+
+  let plaintext;
+  try {
+    ({ plaintext } = await fileContentService.fetchAndVerifyFile(file));
+  } catch (err) {
+    if (err instanceof FileIntegrityError) {
+      await logEvent(req, "INTEGRITY_FAILURE", {
+        resourceType: "file",
+        resourceId: file.id,
+        success: false,
+        details: { operation: "download", reason: err.reason },
+      });
+      return res
+        .status(500)
+        .json({ error: "File integrity verification failed" });
+    }
+    throw err;
+  }
+
+  await logEvent(req, "FILE_DOWNLOAD", {
+    resourceType: "file",
+    resourceId: file.id,
+    success: true,
+    details: {
+      fileName: file.originalName,
+      mimeType: file.mimeType,
+      sizeBytes: plaintext.length,
+    },
+  });
+
+  res.set("Content-Type", file.mimeType);
+  res.set("Content-Disposition", buildAttachmentDisposition(file.originalName));
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("Cache-Control", "no-store");
+  res.set("Content-Length", String(plaintext.length));
+  return res.status(200).send(plaintext);
+}
+
+// Runs owner-only on-demand decryption and SHA-256 integrity verification.
+export async function verifyFile(req, res) {
+  const { file, permission, exists } = await accessService.getAuthorizedFile(
+    req.user.id,
+    req.params.id,
+  );
+
+  if (!file || permission !== "owner") {
+    return denyFileAccess(req, res, exists);
+  }
+
+  let sha256;
+  try {
+    ({ sha256 } = await fileContentService.fetchAndVerifyFile(file));
+  } catch (err) {
+    if (err instanceof FileIntegrityError) {
+      await logEvent(req, "INTEGRITY_FAILURE", {
+        resourceType: "file",
+        resourceId: file.id,
+        success: false,
+        details: { operation: "verify", reason: err.reason },
+      });
+      return res
+        .status(500)
+        .json({ error: "File integrity verification failed" });
+    }
+    throw err;
+  }
+
+  return res.status(200).json({ verified: true, sha256 });
+}
+
+// Deletes a file's encrypted storage object and database record for its owner.
+export async function deleteFile(req, res) {
+  const { file, permission, exists } = await accessService.getAuthorizedFile(
+    req.user.id,
+    req.params.id,
+  );
+
+  if (!file || permission !== "owner") {
+    return denyFileAccess(req, res, exists);
+  }
+
+  // Delete storage object first so transient storage failures never leave orphans.
+  await storageService.deleteObject(file.storagePath);
+  await db
+    .delete(files)
+    .where(and(eq(files.id, file.id), eq(files.ownerId, req.user.id)));
+
+  await logEvent(req, "FILE_DELETE", {
+    resourceType: "file",
+    resourceId: file.id,
+    success: true,
+    details: {
+      fileName: file.originalName,
+      mimeType: file.mimeType,
+      sizeBytes: file.sizeBytes,
+    },
+  });
+
+  return res.status(204).send();
 }
