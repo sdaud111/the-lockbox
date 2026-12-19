@@ -12,6 +12,8 @@
   --site-page: #020314;
   --site-page-mid: #050511;
   --site-page-edge: #07332f;
+  --site-page-glow: var(--site-brand);
+  --site-page-bottom: var(--site-brand);
   --site-chrome: #1c1c1e;
   --site-overlay: #000;
   --site-panel: #101c21;
@@ -31,6 +33,34 @@
   --site-danger-strong: #f43f5e;
   --site-danger-text: #fecdd3;
   --site-feature-card-height: 18rem;
+  --site-wordmark-filter: none;
+}
+
+:root:not(.dark) {
+  color-scheme: light;
+  --site-page: #f5f7fd;
+  --site-page-mid: #eff3fc;
+  --site-page-edge: #e9eef9;
+  --site-page-glow: #dce7fa;
+  --site-page-bottom: #eff3fb;
+  --site-chrome: #fff;
+  --site-overlay: #fff;
+  --site-panel: #fff;
+  --site-field: #f9fbff;
+  --site-terminal: #eaf0fb;
+
+  --site-foreground: #18283a;
+  --site-muted: #445569;
+  --site-subtle: #526378;
+  --site-placeholder: #5c6b7e;
+  --site-brand: #00655e;
+  --site-accent: #006e67;
+  --site-accent-hover: #005851;
+  --site-on-accent: #fff;
+  --site-danger: #b44759;
+  --site-danger-strong: #bf3951;
+  --site-danger-text: #8d2638;
+  --site-wordmark-filter: brightness(0) opacity(0.88);
 }
 
 @theme inline {
@@ -60,12 +90,12 @@
   background-image:
     radial-gradient(
       ellipse at 0% 110%,
-      color-mix(in srgb, var(--site-brand) 90%, transparent) 0%,
+      color-mix(in srgb, var(--site-page-glow) 90%, transparent) 0%,
       transparent 45%
     ),
     radial-gradient(
       ellipse at 100% 110%,
-      color-mix(in srgb, var(--site-brand) 90%, transparent) 0%,
+      color-mix(in srgb, var(--site-page-glow) 90%, transparent) 0%,
       transparent 45%
     ),
     linear-gradient(
@@ -73,7 +103,7 @@
       var(--site-page) 0%,
       var(--site-page-mid) 75%,
       var(--site-page-edge) 95%,
-      var(--site-brand) 110%
+      var(--site-page-bottom) 110%
     );
 }
 

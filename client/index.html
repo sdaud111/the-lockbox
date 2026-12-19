@@ -7,11 +7,13 @@
     <title>The Lockbox</title>
     <script>
       (() => {
-        const theme = localStorage.getItem("theme");
-
-        const isDark =
-          theme === "dark" ||
-          (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        let isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        try {
+          const theme = localStorage.getItem("theme");
+          if (theme === "light" || theme === "dark") isDark = theme === "dark";
+        } catch {
+          // Keep the system preference when storage is restricted.
+        }
 
         document.documentElement.classList.toggle("dark", isDark);
       })();

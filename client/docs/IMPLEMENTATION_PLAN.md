@@ -10,7 +10,7 @@ Phased frontend roadmap derived from [REQUIREMENTS.md](./REQUIREMENTS.md), [ARCH
 | Auth redirects (`Login`, `Signup`, `GoogleLoginButton`), `VITE_API_URL` env | ✅ Implemented (Phase 0)                      |
 | `AuthContext` / `useAuth`, `ProtectedRoute`, `AdminRoute`, `SignoutButton`  | ✅ Implemented                                |
 | Marketing pages and `MainLayout`                                            | ✅ Implemented                                |
-| Appearance settings                                                         | Preview available; theme switching pending    |
+| Light and dark appearance in Settings                                       | ✅ Implemented                                |
 | `lib/axios.js` API client                                                   | 🟡 Configured, not yet used by UI             |
 | File upload form on `Home` (FR-04)                                          | ⬜ Pending (Phase 2 — backend endpoint ready) |
 | File dashboard, download, delete, verify integrity (FR-06, FR-11)           | ⬜ Pending (Phase 3)                          |

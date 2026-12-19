@@ -26,6 +26,7 @@ export const siteContent = {
   title: siteName + " - Trusted File Sharing Platform",
   logo: Logo,
   homeHref: "/",
+  homeLabel: siteName + " home",
   mainNavigationLabel: "Main navigation",
   footerNavigationLabel: "Footer",
   copyright: "All rights reserved.",
@@ -206,13 +207,11 @@ export const siteContent = {
     heading: "Settings",
     href: "/settings",
     appearance: "Appearance",
-    appearanceNote: "Theme switching is coming later.",
+    appearanceNote: "Choose how The Lockbox looks on this device.",
     options: [
       { label: "Light mode", value: "light", icon: FiSun },
       { label: "Dark mode", value: "dark", icon: FiMoon },
     ],
-    switchToLight: { label: "Switch to light mode", text: "☀️ Light Mode" },
-    switchToDark: { label: "Switch to dark mode", text: "🌙 Dark Mode" },
   },
   workspace: {
     heading: "Home",

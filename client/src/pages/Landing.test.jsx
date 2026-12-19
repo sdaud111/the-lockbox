@@ -157,7 +157,8 @@ describe("public page navigation", () => {
     expect(workflow.queryByRole("list")).toBeNull();
   });
 
-  it("shows both disabled theme options without changing the saved theme", () => {
+  it("changes the active palette from the Settings route", async () => {
+    const user = userEvent.setup();
     localStorage.setItem("theme", "light");
     renderRoute("/settings");
 
@@ -168,11 +169,16 @@ describe("public page navigation", () => {
         .getAttribute("aria-current"),
     ).toBe("page");
 
-    for (const label of ["Light mode", "Dark mode"]) {
-      expect(
-        screen.getByRole("radio", { name: label }).matches(":disabled"),
-      ).toBe(true);
-    }
+    const light = screen.getByRole("radio", { name: "Light mode" });
+    const dark = screen.getByRole("radio", { name: "Dark mode" });
+    expect(light.checked).toBe(true);
+
+    await user.click(dark);
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(localStorage.getItem("theme")).toBe("dark");
+
+    await user.click(light);
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
     expect(localStorage.getItem("theme")).toBe("light");
   });
 });
