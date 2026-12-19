@@ -6,17 +6,234 @@ import {
   FaLinkedinIn,
 } from "react-icons/fa";
 
+import {
+  FiActivity,
+  FiLink,
+  FiLock,
+  FiMoon,
+  FiShield,
+  FiSun,
+  FiUpload,
+  FiUsers,
+} from "react-icons/fi";
+
+const siteName = "The Lockbox";
+const loginLabel = "Login";
+const signupLabel = "Sign up";
+
 export const siteContent = {
-  name: "The Lockbox",
+  name: siteName,
+  title: siteName + " - Trusted File Sharing Platform",
   logo: Logo,
   homeHref: "/",
+  mainNavigationLabel: "Main navigation",
+  footerNavigationLabel: "Footer",
   copyright: "All rights reserved.",
-
+  hero: {
+    tagline: "Secure file transfer",
+    headline: "Send files securely.",
+    highlightedHeadline: "Stay in control.",
+    description:
+      siteName +
+      " is built for sending sensitive files, controlling who can access them, and following transfers from upload to receipt.",
+    workspace: { label: "Open workspace", href: "/home" },
+    features: { label: "Explore features", href: "#services" },
+    verification: {
+      caption: "Example verification record",
+      label: "GENESIS_BLOCK:",
+      value: "0x4f8b2d...91e3_SHA3_512_SECURE_ENCLAVE",
+      status: "Verified",
+    },
+  },
+  about: {
+    heading: "About " + siteName,
+    description:
+      siteName +
+      " is a university information security project built around a practical question: how can people stay in control of a sensitive file after they share it?",
+    principles: [
+      {
+        title: "Private storage",
+        icon: FiLock,
+        description:
+          "Files are encrypted on the server before storage. The browser never handles the storage encryption keys.",
+      },
+      {
+        title: "Owner control",
+        icon: FiUsers,
+        description:
+          "We’re designing sharing around the file owner’s choices about who gets access, what they can do, and when access ends.",
+      },
+      {
+        title: "Accountability",
+        icon: FiActivity,
+        description:
+          "The backend records sign-ins and uploads. The planned activity view will give users visibility into their own file activity.",
+      },
+    ],
+  },
+  services: {
+    heading: "File transfer features",
+    description:
+      "Sign-in is available now. The encrypted upload backend is ready, and the browser workspace for uploading and sharing files is in development.",
+    capabilities: [
+      {
+        title: "Encrypted upload",
+        icon: FiUpload,
+        description:
+          "The server encrypts files before saving them to private storage. The upload form is in development.",
+      },
+      {
+        title: "Encryption options",
+        icon: FiLock,
+        description:
+          "The current backend uses AES-256-GCM for files at rest. Choosing from available encryption options is planned.",
+      },
+      {
+        title: "Recipient permissions",
+        icon: FiUsers,
+        description:
+          "Planned sharing controls let you choose who can view or download a file and revoke access later.",
+      },
+      {
+        title: "Expiring links",
+        icon: FiLink,
+        description:
+          "Planned share links will expire after a time you set. You’ll also be able to revoke a link early.",
+      },
+      {
+        title: "Transfer status and file activity",
+        icon: FiActivity,
+        description:
+          "The planned workspace will show transfer progress and file activity, including view counts.",
+      },
+      {
+        title: "Secure sign-in",
+        icon: FiShield,
+        description:
+          "Create an account with email and password, or sign in with Google.",
+      },
+    ],
+    workflow: {
+      heading: "Planned transfer workflow",
+      demoHeading: "Transfer demo video",
+    },
+  },
   contact: {
     heading: "Contact",
+    pageHeading: "Contact " + siteName,
+    description:
+      "Get help with your account, ask about file transfers, or share feedback with the team.",
     address: "School of Electrical Engineering & Computer Sciences",
     phone: "+92 333 3030303",
     email: "queries@thelockbox.com",
+    form: {
+      emailLabel: "Your email",
+      emailPlaceholder: "you@example.com",
+      messageLabel: "Message",
+      messagePlaceholder: "How can we help?",
+      deliveryNote: "Opens a draft in your email app.",
+      submitLabel: "Open email draft",
+      subject: siteName + " support",
+      replyLabel: "Reply to",
+    },
+  },
+  faqs: {
+    heading: "Frequently Asked Questions",
+    description:
+      "Answers about signing in, encrypted uploads, sharing permissions, and transfer activity.",
+    searchLabel: "Search FAQs",
+    empty: "No questions match your search.",
+    support: {
+      heading: "Still have a question?",
+      description: "Get in touch with " + siteName + " team.",
+      label: "Contact us",
+    },
+    entries: [
+      {
+        id: "sign-in",
+        topic: "Account",
+        question: "How do I sign in to The Lockbox?",
+        answer:
+          "Use the email and password you registered with, or choose Google sign-in on the login page.",
+      },
+      {
+        id: "uploads",
+        topic: "Uploads",
+        question: "How large can an upload be?",
+        answer:
+          "The upload backend accepts one file at a time, up to 10 MB. The upload form in the browser workspace is in development.",
+      },
+      {
+        id: "encryption",
+        topic: "Encryption",
+        question: "How are uploaded files encrypted?",
+        answer:
+          "The server uses AES-256-GCM to encrypt files before storing them privately. The current upload API uses this method for every file. Selectable encryption options are planned.",
+      },
+      {
+        id: "permissions",
+        topic: "Permissions",
+        question: "Who will be able to see the files I share?",
+        answer:
+          "The planned sharing controls let you choose recipients by email and grant view or download access. Expiring links will also be available when link sharing launches.",
+      },
+      {
+        id: "expiry",
+        topic: "Share links",
+        question: "Will shared access expire?",
+        answer:
+          "Planned share links will offer expiry options of one hour, 24 hours, or seven days. File owners will be able to revoke access before it expires.",
+      },
+      {
+        id: "activity",
+        topic: "Transfer activity",
+        question: "Will I be able to see when my files are viewed?",
+        answer:
+          "The planned transfer dashboard will show transfer status and view counts. The backend already records sign-in and upload events.",
+      },
+    ],
+  },
+  auth: {
+    login: { heading: loginLabel, error: "Login failed" },
+    signup: { heading: "Create an account", submitLabel: signupLabel },
+    fields: { name: "Name", email: "Email", password: "Password" },
+    loading: "Please wait…",
+    separator: "or",
+    google: "Continue with Google",
+    signout: "Sign out",
+  },
+  settings: {
+    heading: "Settings",
+    href: "/settings",
+    appearance: "Appearance",
+    appearanceNote: "Theme switching is coming later.",
+    options: [
+      { label: "Light mode", value: "light", icon: FiSun },
+      { label: "Dark mode", value: "dark", icon: FiMoon },
+    ],
+    switchToLight: { label: "Switch to light mode", text: "☀️ Light Mode" },
+    switchToDark: { label: "Switch to dark mode", text: "🌙 Dark Mode" },
+  },
+  workspace: {
+    heading: "Home",
+    description: "Your secure file-sharing workspace will appear here.",
+  },
+  admin: {
+    heading: "Admin",
+    description: "Administration tools will appear here.",
+  },
+  privacy: {
+    heading: "Privacy Policy",
+    description: siteName + " privacy policy is being prepared.",
+  },
+  terms: {
+    heading: "Terms & Conditions",
+    description: siteName + " terms and conditions are being prepared.",
+  },
+  notFound: {
+    heading: "Page not found",
+    description: "The page you requested does not exist.",
+    returnLabel: "Back to landing page",
   },
 };
 
@@ -55,14 +272,14 @@ export const navigationItems = [
 
 export const authLinks = [
   {
-    label: "Sign up",
+    label: signupLabel,
     footerLabel: "Create an Account",
     href: "/signup",
     variant: "plain",
   },
   {
-    label: "Login",
-    footerLabel: "Login",
+    label: loginLabel,
+    footerLabel: loginLabel,
     href: "/login",
     variant: "solid",
   },
@@ -71,12 +288,12 @@ export const authLinks = [
 export const legalLinks = [
   {
     label: "Privacy",
-    footerLabel: "Privacy Policy",
+    footerLabel: siteContent.privacy.heading,
     href: "/privacy",
   },
   {
     label: "Terms",
-    footerLabel: "Terms & Conditions",
+    footerLabel: siteContent.terms.heading,
     href: "/terms",
   },
 ];

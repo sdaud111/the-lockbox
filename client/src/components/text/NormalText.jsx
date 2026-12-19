@@ -1,7 +1,8 @@
 const styles = {
-  text: "text-lg sm:text-xl font-light text-gray-400 leading-relaxed tracking-wide text-center",
+  text: "type-hero-copy text-center",
 };
 
+// Displays supporting copy below the landing headline.
 export default function NormalText({ children }) {
   return <p className={styles.text}>{children}</p>;
 }

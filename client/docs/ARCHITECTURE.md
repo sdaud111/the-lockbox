@@ -15,7 +15,7 @@ This document describes the frontend architecture (`client/`) for **The Lockbox*
 | Session context & logout (FR-02)              | **Implemented** | `src/context/AuthContext.jsx`, `src/context/useAuth.js`, `SignoutButton.jsx`                        |
 | Route guards (UX only)                        | **Implemented** | `src/routes/ProtectedRoute.jsx`, `src/routes/AdminRoute.jsx`                                        |
 | Marketing / informational pages & layout      | **Implemented** | `MainLayout.jsx`, `Landing`, `About`, `Services`, `Contact`, `Faqs`, `Privacy`, `Terms`, `NotFound` |
-| Theme / dark mode                             | **Implemented** | `src/index.css`, `src/utils/theme.js`, `src/components/ThemeToggle.jsx`                             |
+| Appearance settings                           | **Preview**     | `src/pages/Settings.jsx` shows light and dark options with switching deferred                       |
 | Env validation & API clients                  | **Implemented** | `lib/env.js`, `lib/auth-client.js`, `lib/axios.js` (`api` currently unused)                         |
 | Tooling & automated tests                     | **Implemented** | `vitest.config.js`, `src/test/setup.js`, colocated `*.test.jsx` / `*.test.js`                       |
 | File upload UI (FR-04)                        | **Pending**     | Phase 2 (on `Home.jsx`)                                                                             |
@@ -56,7 +56,8 @@ client/
     App.jsx                   # Route tree under MainLayout
     index.css                 # Tailwind v4 + @custom-variant dark + font defaults
     config/
-      siteContent.js          # Shared copy, nav items, social links
+      siteContent.js          # Page copy, UI labels, navigation, and links
+      siteTheme.css           # Palette, font assets, type styles, and shared surfaces
     context/
       AuthContext.jsx         # AuthProvider wrapping authClient.useSession()
       useAuth.js              # AuthContext object + useAuth() hook (separate file for react-refresh)
@@ -84,6 +85,7 @@ client/
 | `/`                                                              | Public           | `Landing`       | Implemented                                    |
 | `/login`                                                         | Public           | `Login`         | Implemented                                    |
 | `/signup`                                                        | Public           | `Signup`        | Implemented                                    |
+| `/settings`                                                      | Public           | `Settings`      | Appearance choices preview                     |
 | `/services`, `/about`, `/contact`, `/faqs`, `/privacy`, `/terms` | Public           | Marketing pages | Implemented                                    |
 | `/home`                                                          | `ProtectedRoute` | `Home`          | Placeholder (Phases 2–4 expand into dashboard) |
 | `/admin`                                                         | `AdminRoute`     | `Admin`         | Placeholder (Phase 6)                          |
@@ -91,6 +93,12 @@ client/
 | `/activity`                                                      | `ProtectedRoute` | `Activity`      | Planned (Phase 6)                              |
 | `/s/:token`                                                      | Public           | `SharedLink`    | Planned (Phase 5)                              |
 | `*`                                                              | Public           | `NotFound`      | Implemented                                    |
+
+The landing page reuses the Services, About, Contact, and FAQs sections from
+their standalone routes. Landing sections size to their content, with a shared
+responsive gap between sections. The contact form opens a draft in the
+visitor's mail app using the site contact address or the optional public
+`VITE_CONTACT_EMAIL` override.
 
 ---
 
@@ -107,9 +115,11 @@ client/
 ## 6. Styling & Theming
 
 - Tailwind CSS v4 loaded via `@tailwindcss/vite` (no `tailwind.config.js`).
-- Class-based dark mode via `@custom-variant dark (&:where(.dark, .dark *));` in `src/index.css`.
-- Theme state initialized from `localStorage.theme` or `prefers-color-scheme` and applied via `src/utils/theme.js`.
+- Edit page copy and UI labels in `src/config/siteContent.js`. Edit the palette, fonts, and shared type styles in `src/config/siteTheme.css`.
+- Color utilities resolve to CSS variables on the document root. An alternate palette can override those variables without changing page or component styles.
+- The navbar gear links to `/settings`, where light and dark appearance choices are shown as disabled controls.
 - Reusable Tailwind class strings are commonly grouped in a local `styles` object inside each component file.
+- Login and Sign up share `src/components/Auth.jsx` for the binary background, account panel, and form styling. The landing CTAs, navbar account links, and auth submit buttons share the transitions in `src/components/Button.jsx`.
 
 ---
 

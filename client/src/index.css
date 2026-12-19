@@ -1,8 +1,30 @@
 @import "tailwindcss";
+@import "./config/siteTheme.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@utility public-section {
+  @apply scroll-mt-24 px-5 py-10 sm:px-8 sm:py-14 lg:px-10 lg:py-16;
+}
+
+.landing-sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: clamp(7rem, 22vh, 14rem);
+  padding-block-end: 4rem;
+}
+
+.landing-sections > section {
+  width: 100%;
+  padding-block: 1.5rem 0;
+}
+
+.landing-sections > #home {
+  @apply pt-20 sm:pt-26 lg:pt-28;
+  margin-block-start: 40px;
+}
+
 body {
-  font-family: "Manrope Variable", "Google Sans", "Poppins", sans-serif;
+  @apply bg-page font-sans text-foreground;
 }
 
 html {

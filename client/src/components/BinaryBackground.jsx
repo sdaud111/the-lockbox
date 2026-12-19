@@ -1,10 +1,7 @@
 import { useEffect, useRef } from "react";
 
-export default function BinaryBackground({
-  color = "#43d9bd",
-  spacing = 30,
-  radius = 150,
-}) {
+// Draws the interactive binary background using the current accent color.
+export default function BinaryBackground({ spacing = 30, radius = 150 }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -23,6 +20,11 @@ export default function BinaryBackground({
     let height = 0;
     let animationId;
 
+    // Keeps the canvas paint in sync with the document's theme.
+    function updateColor() {
+      context.fillStyle = window.getComputedStyle(canvas).color;
+    }
+
     function resize() {
       width = window.innerWidth;
       height = window.innerHeight;
@@ -33,6 +35,7 @@ export default function BinaryBackground({
       canvas.height = Math.round(height * pixelRatio);
 
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      updateColor();
 
       characters = [];
 
@@ -70,7 +73,6 @@ export default function BinaryBackground({
       context.font = "12px monospace";
       context.textAlign = "center";
       context.textBaseline = "middle";
-      context.fillStyle = color;
 
       for (const character of characters) {
         const dx = character.originX - pointer.x;
@@ -98,25 +100,32 @@ export default function BinaryBackground({
     resize();
     draw();
 
+    const themeObserver = new MutationObserver(updateColor);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "data-theme"],
+    });
+
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerout", handlePointerOut);
     window.addEventListener("blur", resetPointer);
 
     return () => {
+      themeObserver.disconnect();
       window.cancelAnimationFrame(animationId);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerout", handlePointerOut);
       window.removeEventListener("blur", resetPointer);
     };
-  }, [color, spacing, radius]);
+  }, [spacing, radius]);
 
   return (
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 h-full w-full"
+      className="pointer-events-none fixed inset-0 z-0 h-full w-full text-accent"
     />
   );
 }

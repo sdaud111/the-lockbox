@@ -11,24 +11,25 @@ import {
 } from "../config/siteContent";
 
 const styles = {
-  text: "text-sm leading-6",
+  text: "text-base leading-7",
   heading: "mb-6 text-lg font-semibold",
   contactIcon: "mt-1 shrink-0 text-base",
   socialIcon: "text-lg",
-  footer: "border-t border-white/10 bg-[#1c1c1e] text-white",
+  footer: "border-t border-foreground/10 bg-chrome text-foreground",
   container: "mx-auto max-w-[88rem] px-6 lg:px-12",
   grid: "grid grid-cols-1 gap-12 py-16 sm:grid-cols-2 lg:grid-cols-4",
   socialContainer: "mt-7 flex flex-wrap gap-3",
   socialButton:
-    "flex h-11 w-11 items-center justify-center rounded-full border border-[#ffffff40] bg-transparent text-[#0d5d56] transition-colors duration-500 ease-linear hover:border-[#0d5d56] hover:bg-[#0d5d56] hover:text-white focus-visible:border-[#0d5d56] focus-visible:bg-[#0d5d56] focus-visible:text-white",
+    "flex h-11 w-11 items-center justify-center rounded-full border border-foreground/25 bg-transparent text-accent transition-colors duration-500 ease-linear hover:border-brand hover:bg-brand hover:text-on-brand focus-visible:border-brand focus-visible:bg-brand focus-visible:text-on-brand",
   contactList: "space-y-5",
   contactItem: "flex items-start gap-3",
   linkList: "space-y-2",
   bottom:
-    "flex flex-col gap-6 border-t border-white/15 py-7 md:flex-row md:items-center md:justify-between",
+    "flex flex-col gap-6 border-t border-foreground/15 py-7 md:flex-row md:items-center md:justify-between",
   legalContainer: "flex flex-wrap items-center gap-6",
 };
 
+// Displays shared contact details, resources, and legal links.
 export default function Footer({
   address = siteContent.contact.address,
   phone = siteContent.contact.phone,
@@ -113,7 +114,10 @@ export default function Footer({
           </div>
 
           {footerGroups.map((group) => (
-            <nav key={group.heading} aria-label={`Footer ${group.heading}`}>
+            <nav
+              key={group.heading}
+              aria-label={`${siteContent.footerNavigationLabel} ${group.heading}`}
+            >
               <h3 className={styles.heading}>{group.heading}</h3>
 
               <ul className={styles.linkList}>
