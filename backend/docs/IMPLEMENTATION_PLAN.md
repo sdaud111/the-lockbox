@@ -1,0 +1,139 @@
+# The Lockbox — Backend Implementation Plan
+
+Phased backend roadmap derived from [REQUIREMENTS.md](./REQUIREMENTS.md) and [ARCHITECTURE.md](./ARCHITECTURE.md). Each phase should leave the API in a working, tested state.
+
+## Current Backend Status
+
+| Functionality                                                               | Status                                    |
+| --------------------------------------------------------------------------- | ----------------------------------------- |
+| Tooling: Oxfmt (root), `node:test` + Supertest, `app.js` / `index.js` split | ✅ Implemented (Phase T)                  |
+| Security baseline: `env.js`, `helmet`, rate limits, `errorHandler` (§5.6)   | ✅ Implemented (Phase 0)                  |
+| Email/password, Google OAuth, cookie sessions, `admin` plugin (FR-01/02)    | ✅ Implemented (Better Auth)              |
+| Audit logging foundation: `audit_logs`, `logEvent`, auth hooks (FR-12)      | ✅ Implemented (Phase 1)                  |
+| Encrypted upload, validation, Supabase Storage, `files` table (FR-04/05)    | ✅ Implemented (Phase 2 backend complete) |
+| File list / metadata / download / delete / integrity verify (FR-06/11)      | ⬜ Pending (Phase 3)                      |
+| User sharing, permissions, inline preview, revocation (FR-07/08/10)         | ⬜ Pending (Phase 4)                      |
+| Expiring share links & public rate-limited endpoints (FR-09/10)             | ⬜ Pending (Phase 5)                      |
+| Audit log read APIs & admin action audit hooks (FR-12/13)                   | ⬜ Pending (Phase 6)                      |
+| Hardening, HTTPS deployment config & final verification                     | ⬜ Pending (Phase 7)                      |
+
+## Phase Dependencies
+
+```
+Phase T (tooling: formatting + test harness)  ✅ done
+   └─> Phase 0 (security baseline)  ✅ done
+   └─> Phase 1 (audit logging foundation)  ✅ done
+          └─> Phase 2 (encrypted upload + storage)  ✅ done
+                 └─> Phase 3 (file management + integrity verify)
+                        ├─> Phase 4 (user sharing + preview) ─> Phase 5 (expiring share links)
+                        └─> Phase 6 (audit read APIs + admin audit hooks)  [can run parallel to 4–5]
+                                                    └─> Phase 7 (hardening + final verification)
+```
+
+---
+
+## Phase T: Tooling — Formatting and Automated Testing ✅ Complete
+
+- `supertest` dev dependency; `npm test` runs `node:test` with `tests/setup.js` preloaded (dummy env vars; never touches real Postgres, Google, or Supabase).
+- Express app extracted to `app.js` (exported without listening); `index.js` only calls `listen()`.
+- Initial tests: `authMiddleware.test.js` and `app.test.js`.
+- Codebase formatted using shared root Oxfmt config (`../.oxfmtrc.json`).
+
+**Applies to every phase:** add/update `node:test` + Supertest tests mocking `auth.api.getSession`, `db`, and `storageService`; run `npm test`; and run `npx oxfmt --check` from repo root on changed files.
+
+---
+
+## Phase 0: Security Baseline ✅ Complete
+
+- `config/env.js`: fail-fast validation of all backend env vars (Postgres URL, secret ≥ 32 chars, http(s) origins normalized, optional `PORT`, `https://` in production) without echoing secrets; `.env.example` added.
+- Replaced hardcoded origins with `CLIENT_URL` and `BETTER_AUTH_URL`.
+- Installed `helmet` and `express-rate-limit`; configured middleware order in `app.js` (`helmet` → `cors` → auth limiter → `forwardTrustedClientIp` → Better Auth handler → `/api` limiter → `express.json({ limit: "100kb" })` → routers → `notFound` → `errorHandler`).
+- Added `middleware/errorHandler.js` (`notFound` + central `errorHandler`).
+- Enabled Better Auth `rateLimit: { enabled: true }` and explicit `admin` plugin defaults (`defaultRole: "user"`, `adminRoles: ["admin"]`).
+- Removed unused `express-session` dependency.
+- Tests: `env.test.js`, `rateLimit.test.js`, `errorHandler.test.js`, `betterAuthRateLimit.test.js`, `clientIp.test.js`, `app.test.js`.
+
+---
+
+## Phase 1: Audit Logging Foundation (FR-12) ✅ Complete
+
+- `audit_logs` table and `audit_action` enum (`AUDIT_ACTIONS`) in `db/schema.js`; migration `drizzle/0003_redundant_masked_marvel.sql` generated and applied.
+- `services/audit.service.js`: `logEvent(req, action, options)` + `sanitizeDetails` (redacts sensitive keys and binary data, never throws).
+- `services/authAudit.hooks.js` wired into `auth.js` (`hooks.before` / `hooks.after`) for `AUTH_SIGN_UP`, `AUTH_SIGN_IN` (email + OAuth callback), `AUTH_SIGN_IN_FAILED`, and `AUTH_SIGN_OUT`.
+- Tests: `auditSchema.test.js`, `auditService.test.js`, `authAuditHooks.test.js`.
+
+---
+
+## Phase 2: Encrypted Upload and Storage (FR-04, FR-05, FR-11 hash) ✅ Complete
+
+- Private Supabase Storage bucket `secure-files` (`SUPABASE_STORAGE_BUCKET`) and 32-byte base64 `FILE_ENCRYPTION_KEY` validated in `config/env.js`.
+- `files` table in `db/schema.js`; migration `drizzle/0004_nasty_harry_osborn.sql` generated and applied.
+- Installed `multer` and `file-type`.
+- `services/crypto.service.js`: `encryptFile`, `decryptFile`, `sha256`, `verifySha256`, `hashToken` (AES-256-GCM envelope encryption via `node:crypto`).
+- `services/storage.service.js`: `putObject`, `getObject`, `deleteObject` (sole importer of `config/supabase.js`).
+- `middleware/upload.js`, `services/fileValidation.service.js` (10 MB, 13 MIME types / 14 extensions, magic-byte & UTF-8 checks, filename sanitization), and `createUploadLimiter`.
+- `POST /api/files` (`routes/files.routes.js`, `controllers/files.controller.js`) with orphan storage cleanup and `FILE_UPLOAD` / `FILE_UPLOAD_REJECTED` auditing.
+- Tests: `filesSchema.test.js`, `cryptoService.test.js`, `storageService.test.js`, `fileValidation.test.js`, `filesUpload.test.js`.
+
+---
+
+## Phase 3: File Management and Integrity Verification (FR-06, FR-11)
+
+**Depends on:** Phase 2.
+
+- `services/access.service.js`: `getFileAccess(userId, fileId)` returning `'owner'` or `null` (extended in Phase 4).
+- `GET /api/files`, `GET /api/files/:id`, `GET /api/files/:id/download`, `POST /api/files/:id/verify`, `DELETE /api/files/:id`.
+- Download pipeline: fetch ciphertext → unwrap DEK → decrypt (GCM tag check) → verify SHA-256 with `timingSafeEqual` → send with `Content-Disposition: attachment; filename*=UTF-8''...`, `nosniff`, `no-store`. Audit `FILE_DOWNLOAD` or `INTEGRITY_FAILURE`.
+- Delete removes storage object and DB row; audit `FILE_DELETE`.
+- Validate `:id` as UUID; return `404` for non-owners and unknown IDs.
+- **Verify:** automated tests + manual tamper test (corrupted ciphertext or altered `sha256` fails with integrity error and `INTEGRITY_FAILURE` row).
+
+---
+
+## Phase 4: User-to-User Sharing and Permissions (FR-07, FR-08, FR-10)
+
+**Depends on:** Phase 3.
+
+- `file_shares` table in `db/schema.js` + generated migration (`permission` enum `'view'|'download'`, `expires_at`, `revoked_at`, unique `(file_id, shared_with_user_id)`).
+- Extend `access.service.js` to honor active (non-revoked, non-expired) shares.
+- `GET /api/files/shared-with-me`.
+- `GET /api/files/:id/preview` (inline disposition for images, PDF, and plain text only with sandbox CSP header; audit `FILE_PREVIEW`).
+- `GET/POST /api/files/:id/shares`, `PATCH /api/shares/:id`, `DELETE /api/shares/:id` (owner-only, soft revoke via `revoked_at`, generic recipient lookup response, block self-sharing, upsert).
+- Audit `SHARE_CREATE`, `SHARE_UPDATE`, `SHARE_REVOKE`, `FILE_PREVIEW`.
+- **Verify:** `view` share can preview but gets `404` on download; upgrade to `download` works; revoke and expiry immediately block access.
+
+---
+
+## Phase 5: Expiring Share Links (FR-09, FR-10)
+
+**Depends on:** Phase 4.
+
+- `share_links` table in `db/schema.js` + generated migration (SHA-256 `token_hash` unique, `permission`, required `expires_at`, `revoked_at`, `access_count`).
+- Strict public-link rate limiter factory in `middleware/rateLimit.js`.
+- `GET/POST /api/files/:id/links`, `DELETE /api/links/:id` (owner-only; 32-byte random base64url token returned once; presets `1h`, `24h`, `7d`).
+- Public `GET /api/public/links/:token` and `GET /api/public/links/:token/download` (hash token, check revoked/expired/permission, reuse decrypt + verify pipeline, increment `access_count`).
+- Audit `LINK_CREATE`, `LINK_ACCESS`, `LINK_REVOKE`.
+- **Verify:** works before expiry, returns `404` after expiry/revocation, DB stores only `token_hash`, request burst returns `429`.
+
+---
+
+## Phase 6: Audit Log APIs and Admin Hooks (FR-12, FR-13)
+
+**Depends on:** Phase 1 (can run parallel to Phases 4–5).
+
+- `GET /api/audit-logs` (authenticated user's own events, paginated).
+- `GET /api/admin/audit-logs` behind `authenticateAdmin` (filter by user, action, date range; paginated).
+- Admin audit hooks in `services/authAudit.hooks.js` (or companion hook module) logging `ADMIN_ROLE_CHANGE` and `ADMIN_BAN_USER`.
+- **Verify:** non-admin receives `403` on `/api/admin/*`; role change/ban emits audit rows; users only see their own events.
+
+---
+
+## Phase 7: Hardening and Final Verification
+
+**Depends on:** all previous phases.
+
+- Walk through `docs/REQUIREMENTS.md` §4 point by point and confirm every security control is enforced.
+- Audit all error responses for leaked details and confirm every file/share/link route calls `getFileAccess` or enforces owner-only access.
+- Verify production HTTPS configuration (`BETTER_AUTH_URL`, `CLIENT_URL`, `NODE_ENV=production`, `trust proxy` if behind a proxy).
+- Document known limitations (env KEK without KMS, non-DRM view permission, unrecoverable files if `FILE_ENCRYPTION_KEY` is lost, 10 MB in-memory upload cap).
+- Run `npm test` in `backend/` and `npm run format:check` at repo root, plus manual end-to-end checks.
