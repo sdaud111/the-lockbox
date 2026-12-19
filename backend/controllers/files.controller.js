@@ -1,10 +1,35 @@
 import { randomUUID } from "node:crypto";
+import { desc, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { files } from "../db/schema.js";
+import { accessService } from "../services/access.service.js";
 import { cryptoService } from "../services/crypto.service.js";
 import { storageService } from "../services/storage.service.js";
 import { validateUploadedFile } from "../services/fileValidation.service.js";
 import { logEvent } from "../services/audit.service.js";
+
+export const PUBLIC_FILE_COLUMNS = Object.freeze({
+  id: files.id,
+  originalName: files.originalName,
+  mimeType: files.mimeType,
+  sizeBytes: files.sizeBytes,
+  sha256: files.sha256,
+  isEncrypted: files.isEncrypted,
+  createdAt: files.createdAt,
+});
+
+// Projects a file record down to the safe metadata fields exposed to clients.
+function toPublicFile(file) {
+  return {
+    id: file.id,
+    originalName: file.originalName,
+    mimeType: file.mimeType,
+    sizeBytes: file.sizeBytes,
+    sha256: file.sha256,
+    isEncrypted: file.isEncrypted,
+    createdAt: file.createdAt,
+  };
+}
 
 /**
  * Handles `POST /api/files`.
@@ -59,15 +84,7 @@ export async function uploadFile(req, res) {
         keyIv: encrypted.keyIv,
         keyAuthTag: encrypted.keyAuthTag,
       })
-      .returning({
-        id: files.id,
-        originalName: files.originalName,
-        mimeType: files.mimeType,
-        sizeBytes: files.sizeBytes,
-        sha256: files.sha256,
-        isEncrypted: files.isEncrypted,
-        createdAt: files.createdAt,
-      });
+      .returning(PUBLIC_FILE_COLUMNS);
   } catch (dbErr) {
     // Prevent orphaned objects in Supabase Storage when metadata persistence fails.
     try {
@@ -94,4 +111,37 @@ export async function uploadFile(req, res) {
   });
 
   return res.status(201).json({ file: inserted });
+}
+
+// Lists sanitized metadata for all files owned by the authenticated user.
+export async function listFiles(req, res) {
+  const ownedFiles = await db
+    .select(PUBLIC_FILE_COLUMNS)
+    .from(files)
+    .where(eq(files.ownerId, req.user.id))
+    .orderBy(desc(files.createdAt));
+
+  return res.status(200).json({ files: ownedFiles });
+}
+
+// Returns sanitized metadata for a single file the caller is authorized to view.
+export async function getFileById(req, res) {
+  const { file, exists } = await accessService.getAuthorizedFile(
+    req.user.id,
+    req.params.id,
+  );
+
+  if (!file) {
+    if (exists) {
+      await logEvent(req, "ACCESS_DENIED", {
+        resourceType: "file",
+        resourceId: req.params.id,
+        success: false,
+        details: { reason: "not_authorized" },
+      });
+    }
+    return res.status(404).json({ error: "Not found" });
+  }
+
+  return res.status(200).json({ file: toPublicFile(file) });
 }
