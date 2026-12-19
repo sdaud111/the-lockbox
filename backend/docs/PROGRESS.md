@@ -2,7 +2,7 @@
 
 Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) and [REQUIREMENTS.md](./REQUIREMENTS.md).
 
-**Overall Backend Status:** Phases **T, 0, 1, 2, and 3** are complete on the backend. Phases **4–7** remain pending.
+**Overall Backend Status:** Phases **T, 0, 1, 2, 3, and 4** are complete on the backend. Phases **5–7** remain pending.
 
 ---
 
@@ -15,7 +15,7 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 | 1     | Audit logging foundation (FR-12)              | ✅ Complete | `audit_logs` table, `logEvent`, Better Auth audit hooks                   |
 | 2     | Encrypted upload & storage (FR-04/05/11 hash) | ✅ Complete | `files` table, `crypto.service`, `storage.service`, `POST /api/files`     |
 | 3     | File management & integrity verify (FR-06/11) | ✅ Complete | `access.service`, `fileContent.service`, list/get/download/verify/delete  |
-| 4     | User-to-user sharing & preview (FR-07/08/10)  | ⬜ Pending  | `file_shares` table, share CRUD, inline preview with sandbox CSP          |
+| 4     | User-to-user sharing & preview (FR-07/08/10)  | ✅ Complete | `file_shares` table, share CRUD, inline preview with sandbox CSP          |
 | 5     | Expiring share links (FR-09/10)               | ⬜ Pending  | `share_links` table, public endpoints, strict public-link limiter         |
 | 6     | Audit read APIs & admin hooks (FR-12/13)      | ⬜ Pending  | `/api/audit-logs`, `/api/admin/audit-logs`, admin action hooks            |
 | 7     | Hardening & final verification                | ⬜ Pending  | Security review, HTTPS production check, final test/format verification   |
@@ -30,12 +30,12 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 - [x] **FR-04: File Upload (Backend)** — `POST /api/files` with Multer 10 MB / 1-file limit, filename sanitization, and 13-type magic-byte / UTF-8 validation.
 - [x] **FR-05: Secure File Storage** — Private Supabase Storage bucket (`secure-files`), opaque `<ownerId>/<fileId>.enc` paths, AES-256-GCM ciphertext, sole access via `storage.service.js`.
 - [x] **FR-06: File Management** — `GET /api/files`, `GET /api/files/:id`, `GET /api/files/:id/download`, `DELETE /api/files/:id` (Phase 3).
-- [ ] **FR-07: File Sharing** — `file_shares` table and user-to-user sharing endpoints (Phase 4).
-- [ ] **FR-08: Sharing Permissions** — `view` / `download` enforcement and safe inline preview endpoint (Phase 4).
+- [x] **FR-07: File Sharing** — `file_shares` table and user-to-user sharing endpoints with anti-enumeration and self-share blocking (Phase 4).
+- [x] **FR-08: Sharing Permissions** — `view` / `download` enforcement, `permission` on `GET /api/files/:id`, and allowlisted inline preview with sandbox CSP (Phase 4).
 - [ ] **FR-09: Expiring Share Links** — `share_links` table with SHA-256 `token_hash`, expiry presets, and public endpoints (Phase 5).
-- [ ] **FR-10: Access Revocation** — Soft revocation (`revoked_at`) for shares and links (Phases 4–5).
-- [x] **FR-11: File Integrity Verification** — Plaintext SHA-256 computed/stored on upload; AES-GCM tag + constant-time SHA-256 verification on download and `POST /api/files/:id/verify` (Phase 3).
-- [ ] **FR-12: Audit Logging** — `audit_logs`, `logEvent`, auth hooks, and upload/download/delete/integrity/access-denied auditing done; share/link/admin event logging and read APIs pending (Phases 4–6).
+- [ ] **FR-10: Access Revocation** — Soft revocation (`revoked_at`) done for user shares (Phase 4); share link revocation pending (Phase 5).
+- [x] **FR-11: File Integrity Verification** — Plaintext SHA-256 computed/stored on upload; AES-GCM tag + constant-time SHA-256 verification on download, preview, and `POST /api/files/:id/verify` (Phases 3–4).
+- [ ] **FR-12: Audit Logging** — `audit_logs`, `logEvent`, auth hooks, and file/share/preview/integrity/access-denied auditing done; link/admin event logging and read APIs pending (Phases 5–6).
 - [ ] **FR-13: Administrative Functionality** — `admin` plugin and `authenticateAdmin` done; `/api/admin/audit-logs` and admin audit hooks pending (Phase 6).
 
 ---
@@ -43,11 +43,11 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 ## Security Requirements Checklist (Backend)
 
 - [x] **§5.1 Authentication** — Scrypt password hashing, DB-backed HttpOnly cookie sessions, `authenticate` middleware.
-- [ ] **§5.2 Authorization** — `authenticateAdmin` and owner checks in `access.service.js` (`404` + `ACCESS_DENIED` audit) complete; active share checks pending (Phase 4).
+- [x] **§5.2 Authorization** — `authenticateAdmin` and owner + active-share checks in `access.service.js` (`404` + `ACCESS_DENIED` audit) complete (Phases 3–4).
 - [x] **§5.3 Data Encryption at Rest** — AES-256-GCM envelope encryption (`crypto.service.js`); keys/IVs/tags never exposed in responses. (HTTPS deployment check in Phase 7.)
 - [x] **§5.4 File Integrity** — Plaintext SHA-256 stored on upload + GCM auth tags; download verification and on-demand `POST /api/files/:id/verify` with `INTEGRITY_FAILURE` auditing complete (Phase 3).
 - [x] **§5.5 Input & File Validation** — 10 MB / 1-file upload cap, filename sanitization, 13 MIME types / 14 extensions, magic-byte & UTF-8 checks, `100kb` JSON limit.
-- [ ] **§5.6 Additional Protections** — `helmet`, auth/API/upload limiters, Better Auth `rateLimit` + `forwardTrustedClientIp`, central `errorHandler`, `audit_logs` done; public-link limiter and preview sandbox CSP pending (Phases 4–5).
+- [ ] **§5.6 Additional Protections** — `helmet`, auth/API/upload limiters, Better Auth `rateLimit` + `forwardTrustedClientIp`, central `errorHandler`, preview sandbox CSP, and `audit_logs` done; public-link limiter pending (Phase 5).
 
 ---
 
@@ -99,15 +99,15 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 - [x] `DELETE /api/files/:id` (delete storage object first, then DB row; `FILE_DELETE` audit; `204 No Content`)
 - [x] Automated backend tests (`accessService.test.js`, `fileContentService.test.js`, `filesManagement.test.js`, including automated tamper tests)
 
-### Phase 4: User-to-User Sharing and Permissions ⬜ Pending
+### Phase 4: User-to-User Sharing and Permissions ✅ Complete
 
-- [ ] `file_shares` schema + generated migration
-- [ ] Extend `access.service.js` for active (non-revoked, non-expired) shares
-- [ ] `GET /api/files/shared-with-me`
-- [ ] `GET /api/files/:id/preview` (safe inline types + sandbox CSP; `FILE_PREVIEW` audit)
-- [ ] `GET/POST /api/files/:id/shares`, `PATCH /api/shares/:id`, `DELETE /api/shares/:id` (soft revoke)
-- [ ] Audit `SHARE_CREATE`, `SHARE_UPDATE`, `SHARE_REVOKE`, `FILE_PREVIEW`
-- [ ] Automated backend tests
+- [x] `share_permission` enum & `file_shares` schema + generated/applied migration (`drizzle/0005_pretty_kinsey_walden.sql`)
+- [x] Extended `access.service.js` for active (non-revoked, non-expired) shares
+- [x] `GET /api/files/shared-with-me` and `permission` field on `GET /api/files/:id`
+- [x] `GET /api/files/:id/preview` (10-type allowlist excluding legacy `.doc`/`.xls`/`.ppt`, sandbox CSP, CORS `exposedHeaders`, `FILE_PREVIEW` audit)
+- [x] `GET/POST /api/files/:id/shares`, `PATCH /api/shares/:id`, `DELETE /api/shares/:id` (owner-only, soft revoke, anti-enumeration generic `200`, self-share block, upsert re-activation)
+- [x] Audited `SHARE_CREATE`, `SHARE_UPDATE`, `SHARE_REVOKE`, `FILE_PREVIEW`
+- [x] Automated backend tests (`sharesSchema.test.js`, `accessService.test.js`, `filesManagement.test.js`, `filesPreviewAndShared.test.js`, `shares.test.js`)
 
 ### Phase 5: Expiring Share Links ⬜ Pending
 

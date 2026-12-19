@@ -24,7 +24,7 @@ All requests target `${VITE_API_URL}` (`http://localhost:3000` in local developm
 ### Authentication & CORS
 
 - Authentication uses **HttpOnly session cookies** managed by Better Auth.
-- `cors` allows only `CLIENT_URL` with `credentials: true`, so frontend requests must send credentials (`withCredentials: true`, already set on `api` and `authClient`).
+- `cors` allows only `CLIENT_URL` with `credentials: true` and `exposedHeaders: ["Content-Disposition"]`, so frontend requests must send credentials (`withCredentials: true`, already set on `api` and `authClient`).
 - In production (`NODE_ENV=production`), `BETTER_AUTH_URL` and `CLIENT_URL` must use `https://` so cookies are marked `Secure`.
 
 ### Request Body Limits
@@ -54,6 +54,7 @@ Better Auth routes (`/api/auth/*`) return Better Auth's standard JSON error payl
 | `403`  | Authenticated user lacks admin privilege (admin endpoints only)                                                                      | `{ "error": "You are not an admin" }`                               |
 | `404`  | Unmatched route, or missing/unauthorized file, share, or link (returns `404` instead of `403` to avoid revealing resource existence) | `{ "error": "Not found" }`                                          |
 | `413`  | Uploaded file exceeds 10 MB                                                                                                          | `{ "error": "File exceeds the 10 MB size limit" }`                  |
+| `415`  | File MIME type is not supported for inline preview                                                                                   | `{ "error": "Preview is not supported for this file type" }`        |
 | `429`  | Rate limit exceeded                                                                                                                  | `{ "error": "Too many requests, please try again later." }`         |
 | `500`  | Unexpected server error or file integrity check failure                                                                              | `{ "error": "Internal server error" }` (or generic integrity error) |
 
@@ -89,16 +90,16 @@ All limiters use per-IP counters and return IETF draft-8 `RateLimit` / `RateLimi
 | `POST`   | `/api/auth/admin/unban-user`        | Admin                    | `authClient` | Available via Better Auth (UI & hooks — Phase 6) |
 | `POST`   | `/api/files`                        | User                     | `api`        | **Implemented — Phase 2**                        |
 | `GET`    | `/api/files`                        | User                     | `api`        | **Implemented — Phase 3**                        |
-| `GET`    | `/api/files/shared-with-me`         | User                     | `api`        | Planned — Phase 4                                |
-| `GET`    | `/api/files/:id`                    | Owner / Active share     | `api`        | **Implemented — Phase 3**                        |
-| `GET`    | `/api/files/:id/download`           | Owner / `download` share | `api`        | **Implemented — Phase 3**                        |
-| `GET`    | `/api/files/:id/preview`            | Owner / Any active share | `api`        | Planned — Phase 4                                |
+| `GET`    | `/api/files/shared-with-me`         | User                     | `api`        | **Implemented — Phase 4**                        |
+| `GET`    | `/api/files/:id`                    | Owner / Active share     | `api`        | **Implemented — Phases 3–4**                     |
+| `GET`    | `/api/files/:id/download`           | Owner / `download` share | `api`        | **Implemented — Phases 3–4**                     |
+| `GET`    | `/api/files/:id/preview`            | Owner / Any active share | `api`        | **Implemented — Phase 4**                        |
 | `POST`   | `/api/files/:id/verify`             | Owner                    | `api`        | **Implemented — Phase 3**                        |
 | `DELETE` | `/api/files/:id`                    | Owner                    | `api`        | **Implemented — Phase 3**                        |
-| `GET`    | `/api/files/:id/shares`             | Owner                    | `api`        | Planned — Phase 4                                |
-| `POST`   | `/api/files/:id/shares`             | Owner                    | `api`        | Planned — Phase 4                                |
-| `PATCH`  | `/api/shares/:id`                   | Owner                    | `api`        | Planned — Phase 4                                |
-| `DELETE` | `/api/shares/:id`                   | Owner                    | `api`        | Planned — Phase 4                                |
+| `GET`    | `/api/files/:id/shares`             | Owner                    | `api`        | **Implemented — Phase 4**                        |
+| `POST`   | `/api/files/:id/shares`             | Owner                    | `api`        | **Implemented — Phase 4**                        |
+| `PATCH`  | `/api/shares/:id`                   | Owner                    | `api`        | **Implemented — Phase 4**                        |
+| `DELETE` | `/api/shares/:id`                   | Owner                    | `api`        | **Implemented — Phase 4**                        |
 | `GET`    | `/api/files/:id/links`              | Owner                    | `api`        | Planned — Phase 5                                |
 | `POST`   | `/api/files/:id/links`              | Owner                    | `api`        | Planned — Phase 5                                |
 | `DELETE` | `/api/links/:id`                    | Owner                    | `api`        | Planned — Phase 5                                |
@@ -313,26 +314,53 @@ Lists files owned by the authenticated user (sanitized metadata only, including 
 - **Response `200`:** `{ "files": [ /* file metadata objects */ ] }`
 - **Errors:** `401` unauthenticated
 
-### `GET /api/files/shared-with-me` — Planned (Phase 4)
+### `GET /api/files/shared-with-me` — **Implemented (Phase 4)**
 
-Lists files actively shared with the authenticated user (non-revoked, non-expired), including granted `permission` (`"view"` or `"download"`), expiry, and owner info.
+Lists files actively shared with the authenticated user (non-revoked, non-expired), ordered newest share first (`file_shares.created_at DESC`).
 
 - **Auth:** Required (user)
-- **Response `200`:** `{ "files": [ /* shared file metadata objects */ ] }`
+- **Response `200`:**
 
-### `GET /api/files/:id` — **Implemented (Phase 3)**
+```json
+{
+  "files": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "originalName": "report.pdf",
+      "mimeType": "application/pdf",
+      "sizeBytes": 24812,
+      "sha256": "...",
+      "isEncrypted": true,
+      "createdAt": "2026-12-05T10:00:00.000Z",
+      "shareId": "660e8400-e29b-41d4-a716-446655440001",
+      "permission": "view",
+      "expiresAt": null,
+      "sharedAt": "2026-12-06T12:00:00.000Z",
+      "owner": {
+        "id": "owner-user-id",
+        "name": "Ada Lovelace",
+        "email": "ada@example.com"
+      }
+    }
+  ]
+}
+```
 
-Returns sanitized metadata (including `sha256`) for a single file. `:id` must be a valid UUID. Unauthorized access to an existing file logs `ACCESS_DENIED` while returning `404`.
+- **Errors:** `401` unauthenticated
 
-- **Auth:** Owner (Phase 4 extends this to active shares)
-- **Response `200`:** `{ "file": { /* sanitized file metadata */ } }`
+### `GET /api/files/:id` — **Implemented (Phases 3–4)**
+
+Returns sanitized metadata (including `sha256`) and the caller's effective `permission` (`"owner"`, `"download"`, or `"view"`) for a single file. `:id` must be a valid UUID. Unauthorized access to an existing file logs `ACCESS_DENIED` while returning `404`.
+
+- **Auth:** Owner or active share (`view` or `download`)
+- **Response `200`:** `{ "file": { /* sanitized file metadata */ }, "permission": "owner" | "download" | "view" }`
 - **Errors:** `400` `{ "error": "Invalid file ID" }`, `401` unauthenticated, `404` `{ "error": "Not found" }`
 
-### `GET /api/files/:id/download` — **Implemented (Phase 3)**
+### `GET /api/files/:id/download` — **Implemented (Phases 3–4)**
 
-Decrypts the stored ciphertext, verifies both the AES-GCM auth tag and plaintext SHA-256 (`timingSafeEqual`), and returns the plaintext bytes as an attachment. Audits `FILE_DOWNLOAD`, `ACCESS_DENIED` (if an existing file is requested without permission), or `INTEGRITY_FAILURE` on tampering/mismatch.
+Decrypts the stored ciphertext, verifies both the AES-GCM auth tag and plaintext SHA-256 (`timingSafeEqual`), and returns the plaintext bytes as an attachment. Audits `FILE_DOWNLOAD`, `ACCESS_DENIED` (if an existing file is requested without `owner`/`download` permission), or `INTEGRITY_FAILURE` on tampering/mismatch.
 
-- **Auth:** Owner (Phase 4 extends this to active `download` shares; `view`-only shares return `404`)
+- **Auth:** Owner or active `download` share (`view`-only shares return `404` and log `ACCESS_DENIED`)
 - **Response Headers:**
   - `Content-Type: <stored mimeType>`
   - `Content-Disposition: attachment; filename="<asciiFallback>"; filename*=UTF-8''<encodedName>`
@@ -355,12 +383,33 @@ link.click();
 URL.revokeObjectURL(url);
 ```
 
-### `GET /api/files/:id/preview` — Planned (Phase 4)
+### `GET /api/files/:id/preview` — **Implemented (Phase 4)**
 
-Same decrypt + verify pipeline as download, served with `Content-Disposition: inline` and a restrictive sandbox CSP header for safe types only (images, PDF, plain text). Audits `FILE_PREVIEW`.
+Same decrypt + verify pipeline as download, served with `Content-Disposition: inline` and a restrictive sandbox CSP header for allowlisted client-previewable MIME types (supporting client-side rendering via `@files-preview-app/preview-file`). Audits `FILE_PREVIEW`, `ACCESS_DENIED`, or `INTEGRITY_FAILURE`.
 
 - **Auth:** Owner or any active share (`view` or `download`)
-- **Note:** `"view"` is an access-level distinction, not DRM.
+- **Previewable MIME Types (10):** `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `application/pdf`, `text/plain`, `text/csv`, `.docx` (`application/vnd.openxmlformats-officedocument.wordprocessingml.document`), `.xlsx` (`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`), `.pptx` (`application/vnd.openxmlformats-officedocument.presentationml.presentation`).
+- **Excluded Types (`415`):** Legacy binary Office formats (`.doc`, `.xls`, `.ppt`) and any active web formats (such as HTML or SVG) return `415 { "error": "Preview is not supported for this file type" }` without touching storage.
+- **Response Headers:**
+  - `Content-Type: <stored mimeType>` (appends `; charset=utf-8` for `text/plain` and `text/csv`)
+  - `Content-Disposition: inline; filename="<asciiFallback>"; filename*=UTF-8''<encodedName>`
+  - `X-Content-Type-Options: nosniff`
+  - `Cache-Control: no-store`
+  - `Content-Security-Policy: default-src 'none'; sandbox`
+  - `Content-Length: <plaintext byte length>`
+- **Errors:** `400` `{ "error": "Invalid file ID" }`, `401` unauthenticated, `404` `{ "error": "Not found" }`, `415` `{ "error": "Preview is not supported for this file type" }`, `500` `{ "error": "File integrity verification failed" }`
+- **Note:** `"view"` is an access-level distinction (blocking `/download`), not DRM.
+
+**Frontend Preview Example (`@files-preview-app/preview-file`):**
+
+```js
+const response = await api.get(`/files/${fileId}/preview`, {
+  responseType: "blob",
+});
+const previewFile = new File([response.data], file.originalName, {
+  type: file.mimeType,
+});
+```
 
 ### `POST /api/files/:id/verify` — **Implemented (Phase 3)**
 
@@ -380,17 +429,44 @@ Deletes the encrypted object from Supabase Storage first (so transient storage f
 
 ---
 
-## 5. User-to-User Sharing API (`Planned — Phase 4`)
+## 5. User-to-User Sharing API (`Implemented — Phase 4`)
 
-All share management endpoints require the authenticated user to be the file owner (returns `404` otherwise).
+All share management endpoints require the authenticated user to be the file owner (returns `404` and audits `ACCESS_DENIED` on existing resources otherwise).
 
-### `GET /api/files/:id/shares` — Planned (Phase 4)
+### `GET /api/files/:id/shares` — **Implemented (Phase 4)**
 
-Lists shares for a file owned by the current user.
+Lists shares for a file owned by the current user, ordered newest first (`createdAt DESC`). Includes `revokedAt` so the UI can distinguish active, expired, and revoked shares.
 
-### `POST /api/files/:id/shares` — Planned (Phase 4)
+- **Auth:** Owner only
+- **Response `200`:**
 
-Grants or updates (upserts) access for another registered user by email. Returns the same generic response whether or not the recipient email exists to limit account enumeration. Blocks sharing with self. Audits `SHARE_CREATE`.
+```json
+{
+  "shares": [
+    {
+      "id": "660e8400-e29b-41d4-a716-446655440001",
+      "fileId": "550e8400-e29b-41d4-a716-446655440000",
+      "permission": "view",
+      "expiresAt": "2026-12-31T23:59:59.000Z",
+      "revokedAt": null,
+      "createdAt": "2026-12-06T10:00:00.000Z",
+      "recipient": {
+        "id": "recipient-user-id",
+        "name": "Grace Hopper",
+        "email": "grace@example.com"
+      }
+    }
+  ]
+}
+```
+
+- **Errors:** `400` `{ "error": "Invalid file ID" }`, `401` unauthenticated, `404` `{ "error": "Not found" }`
+
+### `POST /api/files/:id/shares` — **Implemented (Phase 4)**
+
+Grants or updates (upserts) access for another registered user by email (case-insensitive). Re-sharing with a previously revoked recipient clears `revokedAt` and reactivates the share. Returns the **same** `200 OK` generic response whether or not the recipient email exists to limit account enumeration. Blocks self-sharing. Audits `SHARE_CREATE` when a share is granted/updated.
+
+- **Auth:** Owner only
 
 **Request Body:**
 
@@ -402,16 +478,59 @@ Grants or updates (upserts) access for another registered user by email. Returns
 }
 ```
 
+- `email`: valid recipient email address (case-insensitive)
 - `permission`: `"view"` or `"download"`
-- `expiresAt`: optional ISO-8601 timestamp or `null` (no expiry)
+- `expiresAt`: optional future ISO-8601 timestamp or `null` (no expiry)
 
-### `PATCH /api/shares/:id` — Planned (Phase 4)
+**Response `200 OK`:**
 
-Updates an existing share's `permission` and/or `expiresAt`. Audits `SHARE_UPDATE`.
+```json
+{
+  "message": "If an account exists for that email, access has been granted."
+}
+```
 
-### `DELETE /api/shares/:id` — Planned (Phase 4)
+- **Errors:** `400` (`"Invalid file ID"`, `"Valid email is required"`, `"Invalid permission"`, `"Invalid expiration date"`, `"Expiration date must be in the future"`, `"Cannot share a file with yourself"`), `401` unauthenticated, `404` `{ "error": "Not found" }`
 
-Soft-revokes a share by setting `revokedAt` so history stays auditable. Access stops immediately. Audits `SHARE_REVOKE`.
+### `PATCH /api/shares/:id` — **Implemented (Phase 4)**
+
+Updates an active (non-revoked) share's `permission` and/or `expiresAt`. Audits `SHARE_UPDATE`.
+
+- **Auth:** File owner only
+
+**Request Body** (at least one field required):
+
+```json
+{
+  "permission": "download",
+  "expiresAt": null
+}
+```
+
+**Response `200 OK`:**
+
+```json
+{
+  "share": {
+    "id": "660e8400-e29b-41d4-a716-446655440001",
+    "fileId": "550e8400-e29b-41d4-a716-446655440000",
+    "permission": "download",
+    "expiresAt": null,
+    "revokedAt": null,
+    "createdAt": "2026-12-06T10:00:00.000Z"
+  }
+}
+```
+
+- **Errors:** `400` (`"Invalid share ID"`, `"Nothing to update"`, `"Invalid permission"`, `"Invalid expiration date"`, `"Expiration date must be in the future"`), `401` unauthenticated, `404` `{ "error": "Not found" }` (missing, non-owner, or already revoked)
+
+### `DELETE /api/shares/:id` — **Implemented (Phase 4)**
+
+Soft-revokes an active share by setting `revokedAt` so history stays auditable. Access stops immediately. Audits `SHARE_REVOKE`.
+
+- **Auth:** File owner only
+- **Response `204`:** No Content (empty body)
+- **Errors:** `400` `{ "error": "Invalid share ID" }`, `401` unauthenticated, `404` `{ "error": "Not found" }` (missing, non-owner, or already revoked)
 
 ---
 

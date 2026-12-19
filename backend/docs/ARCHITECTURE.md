@@ -2,7 +2,7 @@
 
 ## Context
 
-This document defines the backend architecture (`backend/`) for **The Lockbox**, aligned with [REQUIREMENTS.md](./REQUIREMENTS.md) and [API_SPECIFICATION.md](./API_SPECIFICATION.md). Tooling (Phase T), the security baseline (Phase 0), audit logging foundation (Phase 1), encrypted file upload/storage (Phase 2), and file management/integrity verification (Phase 3) are implemented. User sharing, expiring links, and audit/admin read endpoints remain planned.
+This document defines the backend architecture (`backend/`) for **The Lockbox**, aligned with [REQUIREMENTS.md](./REQUIREMENTS.md) and [API_SPECIFICATION.md](./API_SPECIFICATION.md). Tooling (Phase T), the security baseline (Phase 0), audit logging foundation (Phase 1), encrypted file upload/storage (Phase 2), file management/integrity verification (Phase 3), and user-to-user sharing/preview (Phase 4) are implemented. Expiring share links and audit/admin read endpoints remain planned.
 
 ---
 
@@ -19,10 +19,10 @@ This document defines the backend architecture (`backend/`) for **The Lockbox**,
 | Supabase Storage (FR-05)                                | **Implemented** | Private `secure-files` bucket via `config/supabase.js` and `services/storage.service.js`                               |
 | File upload, validation & encryption (FR-04/05/11 hash) | **Implemented** | `middleware/upload.js`, `services/fileValidation.service.js`, `services/crypto.service.js`, `POST /api/files`          |
 | File list / download / delete / verify (FR-06/11)       | **Implemented** | `services/access.service.js`, `services/fileContent.service.js`, `middleware/validateParams.js`, `files.controller.js` |
-| User sharing & preview (FR-07/08/10)                    | **Not started** | Phase 4                                                                                                                |
+| User sharing & preview (FR-07/08/10)                    | **Implemented** | `file_shares` table, `access.service.js`, `files.controller.js` (shared-with-me/preview), `shares.controller.js`       |
 | Expiring share links (FR-09/10)                         | **Not started** | Phase 5                                                                                                                |
 | Audit log read endpoints & admin hooks (FR-12/13)       | **Not started** | Phase 6                                                                                                                |
-| DB schema                                               | **Partial**     | `user`, `session`, `account`, `verification`, `audit_logs`, `files` (migrations `0000`–`0004`)                         |
+| DB schema                                               | **Partial**     | `user`, `session`, `account`, `verification`, `audit_logs`, `files`, `file_shares` (migrations `0000`–`0005`)          |
 
 ---
 
@@ -31,8 +31,9 @@ This document defines the backend architecture (`backend/`) for **The Lockbox**,
 - **Resolved (Phase 0):** Fail-fast `config/env.js` loading `dotenv/config` before app setup; env-driven `CLIENT_URL` and `BETTER_AUTH_URL`; `helmet` headers; auth and `/api` rate limiters; Better Auth `rateLimit: { enabled: true }` + `forwardTrustedClientIp`; central `errorHandler` + `notFound`; unused `express-session` removed.
 - **Resolved (Phase 2):** Dedicated upload rate limiter (`createUploadLimiter`), Multer 10 MB cap, magic-byte/UTF-8 validation, AES-256-GCM envelope encryption, and orphan storage cleanup.
 - **Resolved (Phase 3):** Centralized file authorization (`access.service.js` + `ACCESS_DENIED` audit on unauthorized existing-file access with uniform `404`), UUID param validation (`validateParams.js`), shared decrypt + SHA-256 verification pipeline (`fileContent.service.js`), RFC 6266/5987 attachment headers, and storage-first file deletion.
+- **Resolved (Phase 4):** Active-share authorization in `access.service.js`, anti-enumeration generic `200` on `POST /api/files/:id/shares`, self-share block, soft revocation (`revoked_at`), 10-type `PREVIEWABLE_MIME_TYPES` allowlist (excluding legacy `.doc`/`.xls`/`.ppt` and active web types), and `Content-Security-Policy: default-src 'none'; sandbox` on inline previews.
 - **Open (accepted for scope):** No email verification or password complexity policy beyond Better Auth's default 8-char minimum (consider documenting `maxPasswordLength`).
-- **Open (Phase 4–5):** Preview sandbox CSP header and strict public-link rate limiter.
+- **Open (Phase 5):** Strict public-link rate limiter.
 - **Ongoing rule:** `user.role` is nullable in DB; rely on `admin({ defaultRole: "user" })` and treat `null` as non-admin (`authenticateAdmin` checks `=== "admin"`).
 
 ---
@@ -50,8 +51,8 @@ backend/
     supabase.js               # Service-role Supabase client (imported only by storage.service.js)
   db/
     index.js                  # Drizzle + postgres-js client
-    schema.js                 # user, session, account, verification, audit_logs, files (share tables planned)
-  drizzle/                    # Generated SQL migrations (0000–0004); never hand-edit
+    schema.js                 # user, session, account, verification, audit_logs, files, file_shares (share_links planned)
+  drizzle/                    # Generated SQL migrations (0000–0005); never hand-edit
   middleware/
     authMiddleware.js         # authenticate / authenticateAdmin (done)
     errorHandler.js           # notFound + central errorHandler (done)
@@ -64,16 +65,16 @@ backend/
     crypto.service.js         # AES-256-GCM envelope encrypt/decrypt, sha256, verifySha256, hashToken (done)
     fileValidation.service.js # sanitizeFilename, 13 MIME types / 14 extensions, magic-byte & UTF-8 checks (done)
     storage.service.js        # putObject, getObject, deleteObject (done — sole Supabase caller)
-    access.service.js         # getAuthorizedFile / getFileAccess (owner done; Phase 4 adds active shares)
+    access.service.js         # getAuthorizedFile / getFileAccess (owner + active shares done)
     fileContent.service.js    # fetchAndVerifyFile + FileIntegrityError (done; reused by Phases 4–5)
   controllers/
-    files.controller.js       # upload/list/get/download/verify/delete done; preview planned (Phase 4)
-    shares.controller.js      # planned (Phase 4)
+    files.controller.js       # upload/list/shared-with-me/get/download/preview/verify/delete (done)
+    shares.controller.js      # list/create-or-upsert/update/revoke user shares (done)
     links.controller.js       # planned (Phase 5)
     audit.controller.js       # planned (Phase 6)
   routes/
-    files.routes.js           # POST /, GET /, GET /:id, GET /:id/download, POST /:id/verify, DELETE /:id done
-    shares.routes.js          # planned (Phase 4)
+    files.routes.js           # /, /shared-with-me, /:id, /:id/download, /:id/preview, /:id/shares, /:id/verify (done)
+    shares.routes.js          # PATCH /:id, DELETE /:id (done)
     links.routes.js           # planned (Phase 5)
     audit.routes.js           # planned (Phase 6)
     admin.routes.js           # planned (Phase 6)
@@ -86,7 +87,7 @@ Approved dependencies installed: `helmet`, `express-rate-limit`, `multer`, `file
 
 ## 4. Database Entities (`db/schema.js`)
 
-Existing: `user`, `session`, `account`, `verification` (Better Auth tables), `audit_logs` (migration `0003`), `files` (migration `0004`).
+Existing: `user`, `session`, `account`, `verification` (Better Auth tables), `audit_logs` (migration `0003`), `files` (migration `0004`), `file_shares` (migration `0005`).
 
 ```
 files (implemented — migration 0004)
@@ -108,10 +109,12 @@ audit_logs (implemented — migration 0003)
   created_at timestamptz
   INDEX(actor_user_id, created_at), INDEX(created_at), INDEX(action)
 
-file_shares (planned — Phase 4)
-  id uuid PK, file_id → files.id (cascade), shared_with_user_id → user.id (cascade), shared_by_user_id → user.id
-  permission enum('view','download'), expires_at nullable, revoked_at nullable, created_at
+file_shares (implemented — migration 0005)
+  id uuid PK, file_id → files.id (cascade), shared_with_user_id → user.id (cascade), shared_by_user_id → user.id (cascade)
+  permission share_permission pgEnum('view','download'), expires_at timestamptz nullable, revoked_at timestamptz nullable
+  created_at timestamptz, updated_at timestamptz
   UNIQUE(file_id, shared_with_user_id)
+  INDEX(shared_with_user_id, created_at), INDEX(shared_by_user_id)
 
 share_links (planned — Phase 5)
   id uuid PK, file_id → files.id (cascade), created_by → user.id
@@ -125,9 +128,9 @@ share_links (planned — Phase 5)
 ## 5. Authentication & Authorization Flow
 
 - **AuthN:** Better Auth issues DB-backed HttpOnly cookies and resolves sessions via `authenticate` (`auth.api.getSession`). Google OAuth redirects through `/api/auth/callback/google` back to `CLIENT_URL`.
-- **AuthZ (`services/access.service.js`, owner checks implemented; shares planned Phase 4):** Single entry point `getFileAccess(userId, fileId)` / `getAuthorizedFile(userId, fileId)`:
+- **AuthZ (`services/access.service.js`, implemented):** Single entry point `getFileAccess(userId, fileId)` / `getAuthorizedFile(userId, fileId)`:
   - owner → `'owner'`
-  - else active share (`revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`, Phase 4) → its permission (`'view'` or `'download'`)
+  - else active share (`revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`) → its permission (`'view'` or `'download'`)
   - else `null` → respond `404` (audits `ACCESS_DENIED` when the file exists)
 - **Admin:** `authenticateAdmin` guards `/api/admin/*` (`403` for non-admin); user management runs through Better Auth admin plugin endpoints.
 
@@ -139,7 +142,7 @@ share_links (planned — Phase 5)
 - **Download (`GET /api/files/:id/download`, implemented):** `authenticate` → `validateUuidParam` → `accessService.getAuthorizedFile` (owner or `download`) → `fileContentService.fetchAndVerifyFile` (`getObject` → `decryptFile` GCM tag check → `verifySha256` `timingSafeEqual`) → integrity failure returns `500 { error: "File integrity verification failed" }` + audits `INTEGRITY_FAILURE`; success sends `Content-Type`, RFC 6266/5987 `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, `Content-Length` + audits `FILE_DOWNLOAD`.
 - **On-Demand Verify (`POST /api/files/:id/verify`, implemented):** Owner-only; runs `fetchAndVerifyFile`, returns `200 { verified: true, sha256 }` on success or `500 { error: "File integrity verification failed" }` + audits `INTEGRITY_FAILURE` on tampering.
 - **Delete (`DELETE /api/files/:id`, implemented):** Owner-only; deletes storage object first (`deleteObject`) to prevent unreachable orphans, then deletes the `files` DB row, audits `FILE_DELETE`, and returns `204`.
-- **Preview (planned Phase 4):** Same decrypt + verify pipeline with `Content-Disposition: inline` for safe types (images, PDF, plain text) and a restrictive sandbox CSP header.
+- **Preview (`GET /api/files/:id/preview`, implemented):** Owner or any active share (`view` or `download`); enforces a 10-type `PREVIEWABLE_MIME_TYPES` allowlist (images, PDF, `text/plain`, `text/csv`, `.docx`, `.xlsx`, `.pptx` for client-side rendering via `@files-preview-app/preview-file`; legacy `.doc`/`.xls`/`.ppt` and active web formats return `415`); runs `fetchAndVerifyFile`, audits `FILE_PREVIEW` (or `INTEGRITY_FAILURE`), and sends `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, and `Content-Security-Policy: default-src 'none'; sandbox` (`charset=utf-8` for text/CSV).
 
 ---
 
@@ -154,7 +157,7 @@ share_links (planned — Phase 5)
 
 ## 8. Sharing, Links, Revocation & Audit Logging
 
-- **User shares (Phase 4):** Lookup recipient by email, return generic message to limit account enumeration, block self-sharing, upsert on `(file_id, shared_with_user_id)`.
+- **User shares (Phase 4, implemented):** Case-insensitive recipient lookup by email, identical `200` generic response whether or not the email exists (anti-enumeration), self-sharing blocked (`400`), upsert on `(file_id, shared_with_user_id)` clearing `revoked_at` to reactivate revoked shares, owner-only `GET/POST /api/files/:id/shares` and `PATCH/DELETE /api/shares/:id`.
 - **Expiring links (Phase 5):** `randomBytes(32).toString("base64url")`; store only `hashToken(token)` (SHA-256); presets `1h`, `24h`, `7d` (capped at 7 days); public routes strictly rate-limited.
 - **Revocation:** Soft-delete via `revoked_at` so audit history persists while access stops immediately.
 - **Supabase Storage:** Private bucket (`SUPABASE_STORAGE_BUCKET`, default `secure-files`), no public access or anon RLS policies, no signed URLs to the browser (objects are ciphertext). All calls isolated in `services/storage.service.js`.
@@ -164,6 +167,6 @@ share_links (planned — Phase 5)
 
 ## 9. Middleware Order (`app.js`)
 
-`helmet()` → `cors({ origin: CLIENT_URL, credentials: true })` → `createAuthLimiter()` on `AUTH_RATE_LIMITED_PATHS` → `forwardTrustedClientIp` on `/api/auth` → `toNodeHandler(auth)` on `/api/auth/{*any}` (must stay before `express.json()`) → `createApiLimiter()` on `/api` → `express.json({ limit: "100kb" })` → app routers → `notFound` → `errorHandler`.
+`helmet()` → `cors({ origin: CLIENT_URL, credentials: true, exposedHeaders: ["Content-Disposition"] })` → `createAuthLimiter()` on `AUTH_RATE_LIMITED_PATHS` → `forwardTrustedClientIp` on `/api/auth` → `toNodeHandler(auth)` on `/api/auth/{*any}` (must stay before `express.json()`) → `createApiLimiter()` on `/api` → `express.json({ limit: "100kb" })` → app routers (`/api/files`, `/api/shares`) → `notFound` → `errorHandler`.
 
 See [API_SPECIFICATION.md](./API_SPECIFICATION.md) for full request/response contracts and rate limits.

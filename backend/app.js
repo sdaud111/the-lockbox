@@ -12,6 +12,7 @@ import {
 } from "./middleware/rateLimit.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import filesRouter from "./routes/files.routes.js";
+import sharesRouter from "./routes/shares.routes.js";
 
 const app = express();
 
@@ -45,6 +46,7 @@ app.use(express.json({ limit: "100kb" }));
 
 // App routers go here (Phase 1+).
 app.use("/api/files", filesRouter);
+app.use("/api/shares", sharesRouter);
 
 app.use(notFound);
 app.use(errorHandler);

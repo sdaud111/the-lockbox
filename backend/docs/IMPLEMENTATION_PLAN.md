@@ -12,7 +12,7 @@ Phased backend roadmap derived from [REQUIREMENTS.md](./REQUIREMENTS.md) and [AR
 | Audit logging foundation: `audit_logs`, `logEvent`, auth hooks (FR-12)      | ✅ Implemented (Phase 1)                  |
 | Encrypted upload, validation, Supabase Storage, `files` table (FR-04/05)    | ✅ Implemented (Phase 2 backend complete) |
 | File list / metadata / download / delete / integrity verify (FR-06/11)      | ✅ Implemented (Phase 3)                  |
-| User sharing, permissions, inline preview, revocation (FR-07/08/10)         | ⬜ Pending (Phase 4)                      |
+| User sharing, permissions, inline preview, revocation (FR-07/08/10)         | ✅ Implemented (Phase 4)                  |
 | Expiring share links & public rate-limited endpoints (FR-09/10)             | ⬜ Pending (Phase 5)                      |
 | Audit log read APIs & admin action audit hooks (FR-12/13)                   | ⬜ Pending (Phase 6)                      |
 | Hardening, HTTPS deployment config & final verification                     | ⬜ Pending (Phase 7)                      |
@@ -25,7 +25,7 @@ Phase T (tooling: formatting + test harness)  ✅ done
    └─> Phase 1 (audit logging foundation)  ✅ done
           └─> Phase 2 (encrypted upload + storage)  ✅ done
                  └─> Phase 3 (file management + integrity verify)  ✅ done
-                        ├─> Phase 4 (user sharing + preview) ─> Phase 5 (expiring share links)
+                        ├─> Phase 4 (user sharing + preview)  ✅ done ─> Phase 5 (expiring share links)
                         └─> Phase 6 (audit read APIs + admin audit hooks)  [can run parallel to 4–5]
                                                     └─> Phase 7 (hardening + final verification)
 ```
@@ -89,17 +89,14 @@ Phase T (tooling: formatting + test harness)  ✅ done
 
 ---
 
-## Phase 4: User-to-User Sharing and Permissions (FR-07, FR-08, FR-10)
+## Phase 4: User-to-User Sharing and Permissions (FR-07, FR-08, FR-10) ✅ Complete
 
-**Depends on:** Phase 3.
-
-- `file_shares` table in `db/schema.js` + generated migration (`permission` enum `'view'|'download'`, `expires_at`, `revoked_at`, unique `(file_id, shared_with_user_id)`).
-- Extend `access.service.js` to honor active (non-revoked, non-expired) shares.
-- `GET /api/files/shared-with-me`.
-- `GET /api/files/:id/preview` (inline disposition for images, PDF, and plain text only with sandbox CSP header; audit `FILE_PREVIEW`).
-- `GET/POST /api/files/:id/shares`, `PATCH /api/shares/:id`, `DELETE /api/shares/:id` (owner-only, soft revoke via `revoked_at`, generic recipient lookup response, block self-sharing, upsert).
-- Audit `SHARE_CREATE`, `SHARE_UPDATE`, `SHARE_REVOKE`, `FILE_PREVIEW`.
-- **Verify:** `view` share can preview but gets `404` on download; upgrade to `download` works; revoke and expiry immediately block access.
+- `share_permission` pgEnum (`'view' | 'download'`) and `file_shares` table in `db/schema.js`; migration `drizzle/0005_pretty_kinsey_walden.sql` generated and applied (cascade FKs, `UNIQUE(file_id, shared_with_user_id)`, lookup indexes).
+- Extended `services/access.service.js` to honor active (non-revoked, non-expired) shares alongside owner checks.
+- `GET /api/files/shared-with-me` (mounted before `/:id`) returning active shares with sanitized metadata, permission, expiry, and owner info; `GET /api/files/:id` updated to include caller `permission`.
+- `GET /api/files/:id/preview` enforcing a 10-type `PREVIEWABLE_MIME_TYPES` allowlist (images, PDF, TXT, CSV, DOCX, XLSX, PPTX for `@files-preview-app/preview-file`; legacy `.doc`/`.xls`/`.ppt` and active web formats return `415`), inline RFC 6266/5987 `Content-Disposition`, `nosniff`, `no-store`, `Content-Security-Policy: default-src 'none'; sandbox`, CORS `exposedHeaders: ["Content-Disposition"]`, and `FILE_PREVIEW` / `INTEGRITY_FAILURE` auditing.
+- `GET/POST /api/files/:id/shares`, `PATCH /api/shares/:id`, and `DELETE /api/shares/:id` in `controllers/shares.controller.js` and `routes/shares.routes.js` (owner-only, soft revoke via `revoked_at`, identical generic `200` anti-enumeration response, self-sharing blocked, upsert reactivating revoked shares, `SHARE_CREATE` / `SHARE_UPDATE` / `SHARE_REVOKE` auditing).
+- Tests: `sharesSchema.test.js`, `accessService.test.js`, `filesManagement.test.js`, `filesPreviewAndShared.test.js`, `shares.test.js`.
 
 ---
 
