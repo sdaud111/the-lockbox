@@ -17,6 +17,10 @@ import {
   createOrUpdateShare,
   listFileShares,
 } from "../controllers/shares.controller.js";
+import {
+  createFileLink,
+  listFileLinks,
+} from "../controllers/links.controller.js";
 
 const router = Router();
 
@@ -36,6 +40,8 @@ router.get("/:id/download", authenticate, validateFileId, downloadFile);
 router.get("/:id/preview", authenticate, validateFileId, previewFile);
 router.get("/:id/shares", authenticate, validateFileId, listFileShares);
 router.post("/:id/shares", authenticate, validateFileId, createOrUpdateShare);
+router.get("/:id/links", authenticate, validateFileId, listFileLinks);
+router.post("/:id/links", authenticate, validateFileId, createFileLink);
 router.post("/:id/verify", authenticate, validateFileId, verifyFile);
 router.delete("/:id", authenticate, validateFileId, deleteFile);
 

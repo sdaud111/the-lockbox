@@ -52,6 +52,14 @@ export function createUploadLimiter({
   return createLimiter({ windowMs, limit });
 }
 
+// Strict limiter for public share-link routes to curb token guessing and abuse.
+export function createPublicLinkLimiter({
+  windowMs = FIFTEEN_MINUTES,
+  limit = 30,
+} = {}) {
+  return createLimiter({ windowMs, limit });
+}
+
 // Better Auth reads the client IP (for its rate limiter and session records)
 // from X-Forwarded-For, which clients can forge, and falls back to a single
 // shared bucket when it is absent. Overwrite it with Express's req.ip, which

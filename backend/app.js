@@ -13,6 +13,7 @@ import {
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import filesRouter from "./routes/files.routes.js";
 import sharesRouter from "./routes/shares.routes.js";
+import linksRouter from "./routes/links.routes.js";
 
 const app = express();
 
@@ -47,6 +48,7 @@ app.use(express.json({ limit: "100kb" }));
 // App routers go here (Phase 1+).
 app.use("/api/files", filesRouter);
 app.use("/api/shares", sharesRouter);
+app.use("/api/links", linksRouter);
 
 app.use(notFound);
 app.use(errorHandler);

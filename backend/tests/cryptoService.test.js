@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   decryptFile,
   encryptFile,
+  generateShareToken,
   hashToken,
   sha256,
   verifySha256,
@@ -93,5 +94,14 @@ describe("crypto.service", () => {
     assert.match(a, /^[0-9a-f]{64}$/);
     assert.equal(a, hashToken("token-1"));
     assert.notEqual(a, b);
+  });
+
+  it("generates unique 43-char base64url share tokens that hash cleanly", () => {
+    const first = generateShareToken();
+    const second = generateShareToken();
+    assert.match(first, /^[A-Za-z0-9_-]{43}$/);
+    assert.match(second, /^[A-Za-z0-9_-]{43}$/);
+    assert.notEqual(first, second);
+    assert.match(hashToken(first), /^[0-9a-f]{64}$/);
   });
 });

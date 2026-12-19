@@ -19,14 +19,14 @@ If documentation files conflict with each other or with existing code, report th
 ## Agent Workflow
 
 - **Phase planning & approval:** Before implementing any phase (or substantial feature), plan it first: divide it into clear tasks, list files to be created, modified, or deleted, highlight key design and security decisions, and wait for explicit user approval before writing code or running migrations.
-- **Git:** Before starting a substantial task, check `git status`; if significant completed work is uncommitted, propose committing it first in logical groups. Create a new branch for every feature, and commit/merge into `main` only after user review and before starting the next feature.
+- **Git:** This repository is a monorepo with `.git` at the project root (`..`), not inside `backend/`. Run git commands against the monorepo root (e.g., `git -C .. status` or from `..`). Before starting a substantial task, check `git status`; if significant completed work is uncommitted, propose committing it first in logical groups. Create a new branch for every feature, and commit/merge into `main` only after user review and before starting the next feature.
 - **During changes:** Do not introduce new technologies or dependencies without discussing them first. Do not overwrite existing functionality without justification. Report incomplete work and known limitations.
 - **Keep docs synchronized:** Update `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/PROGRESS.md`, and both copies of `API_SPECIFICATION.md` whenever architecture, implementation, or API contracts change.
 - **Explain code concisely:** Summarize the purpose of new modules, key functions/middleware/DB operations, request-response flows for new endpoints, and security decisions with their rationale.
 
 ## Commands
 
-Run inside `backend/` unless noted:
+Run inside `backend/` unless noted (the monorepo root is `..`, where `.git` and `.oxfmtrc.json` live):
 
 - `npm run dev` — start API on port 3000 with `node --watch`
 - `npm test` — run all tests (`node:test` + Supertest)

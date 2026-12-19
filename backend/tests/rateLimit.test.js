@@ -6,6 +6,7 @@ import {
   AUTH_RATE_LIMITED_PATHS,
   createApiLimiter,
   createAuthLimiter,
+  createPublicLinkLimiter,
 } from "../middleware/rateLimit.js";
 
 function appWith(limiter) {
@@ -52,5 +53,24 @@ describe("rate limiters", () => {
     assert.ok(AUTH_RATE_LIMITED_PATHS.includes("/api/auth/sign-in"));
     assert.ok(AUTH_RATE_LIMITED_PATHS.includes("/api/auth/sign-up"));
     assert.ok(!AUTH_RATE_LIMITED_PATHS.some((p) => p.includes("get-session")));
+  });
+
+  it("enforces strict public share-link limits with standard headers", async () => {
+    const app = appWith(createPublicLinkLimiter({ limit: 2 }));
+
+    const first = await request(app).get("/");
+    assert.equal(first.status, 200);
+    assert.ok(first.headers["ratelimit-policy"]);
+    assert.ok(first.headers["ratelimit"]);
+    assert.equal(first.headers["x-ratelimit-limit"], undefined);
+
+    assert.equal((await request(app).get("/")).status, 200);
+
+    const blocked = await request(app).get("/");
+    assert.equal(blocked.status, 429);
+    assert.deepEqual(blocked.body, {
+      error: "Too many requests, please try again later.",
+    });
+    assert.ok(blocked.headers["retry-after"]);
   });
 });

@@ -11,6 +11,7 @@ const ALGORITHM = "aes-256-gcm";
 const KEY_BYTES = 32;
 const IV_BYTES = 12;
 const AUTH_TAG_BYTES = 16;
+const SHARE_TOKEN_BYTES = 32;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
 
 function getMasterKey() {
@@ -56,6 +57,11 @@ export function verifySha256(buffer, expectedHex) {
   const actual = createHash("sha256").update(buffer).digest();
   const expected = Buffer.from(expectedHex, "hex");
   return timingSafeEqual(actual, expected);
+}
+
+// Generates a cryptographically random 32-byte base64url share link token.
+export function generateShareToken() {
+  return randomBytes(SHARE_TOKEN_BYTES).toString("base64url");
 }
 
 /**
@@ -166,5 +172,6 @@ export const cryptoService = {
   decryptFile,
   sha256,
   verifySha256,
+  generateShareToken,
   hashToken,
 };

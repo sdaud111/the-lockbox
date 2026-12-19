@@ -35,11 +35,11 @@ export const PREVIEWABLE_MIME_TYPES = new Set([
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ]);
 
-const UTF8_TEXT_MIME_TYPES = new Set(["text/plain", "text/csv"]);
-const PREVIEW_SANDBOX_CSP = "default-src 'none'; sandbox";
+export const UTF8_TEXT_MIME_TYPES = new Set(["text/plain", "text/csv"]);
+export const PREVIEW_SANDBOX_CSP = "default-src 'none'; sandbox";
 
 // Projects a file record down to the safe metadata fields exposed to clients.
-function toPublicFile(file) {
+export function toPublicFile(file) {
   return {
     id: file.id,
     originalName: file.originalName,

@@ -223,6 +223,32 @@ export const fileShares = pgTable(
   ],
 );
 
+export const shareLinks = pgTable(
+  "share_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    fileId: uuid("file_id")
+      .notNull()
+      .references(() => files.id, { onDelete: "cascade" }),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // SHA-256 hex digest of the raw 32-byte base64url token; raw token is never stored.
+    tokenHash: char("token_hash", { length: 64 }).notNull().unique(),
+    permission: sharePermission("permission").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    accessCount: integer("access_count").default(0).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("share_links_fileId_createdAt_idx").on(table.fileId, table.createdAt),
+    index("share_links_createdBy_idx").on(table.createdBy),
+  ],
+);
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
@@ -230,6 +256,7 @@ export const userRelations = relations(user, ({ many }) => ({
   auditLogs: many(auditLogs),
   receivedShares: many(fileShares, { relationName: "shareRecipient" }),
   grantedShares: many(fileShares, { relationName: "shareGrantor" }),
+  shareLinks: many(shareLinks),
 }));
 
 export const filesRelations = relations(files, ({ one, many }) => ({
@@ -238,6 +265,18 @@ export const filesRelations = relations(files, ({ one, many }) => ({
     references: [user.id],
   }),
   shares: many(fileShares),
+  shareLinks: many(shareLinks),
+}));
+
+export const shareLinksRelations = relations(shareLinks, ({ one }) => ({
+  file: one(files, {
+    fields: [shareLinks.fileId],
+    references: [files.id],
+  }),
+  creator: one(user, {
+    fields: [shareLinks.createdBy],
+    references: [user.id],
+  }),
 }));
 
 export const fileSharesRelations = relations(fileShares, ({ one }) => ({
