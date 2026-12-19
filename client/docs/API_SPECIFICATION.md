@@ -88,13 +88,13 @@ All limiters use per-IP counters and return IETF draft-8 `RateLimit` / `RateLimi
 | `POST`   | `/api/auth/admin/ban-user`          | Admin                    | `authClient` | Available via Better Auth (UI & hooks — Phase 6) |
 | `POST`   | `/api/auth/admin/unban-user`        | Admin                    | `authClient` | Available via Better Auth (UI & hooks — Phase 6) |
 | `POST`   | `/api/files`                        | User                     | `api`        | **Implemented — Phase 2**                        |
-| `GET`    | `/api/files`                        | User                     | `api`        | Planned — Phase 3                                |
+| `GET`    | `/api/files`                        | User                     | `api`        | **Implemented — Phase 3**                        |
 | `GET`    | `/api/files/shared-with-me`         | User                     | `api`        | Planned — Phase 4                                |
-| `GET`    | `/api/files/:id`                    | Owner / Active share     | `api`        | Planned — Phase 3                                |
-| `GET`    | `/api/files/:id/download`           | Owner / `download` share | `api`        | Planned — Phase 3                                |
+| `GET`    | `/api/files/:id`                    | Owner / Active share     | `api`        | **Implemented — Phase 3**                        |
+| `GET`    | `/api/files/:id/download`           | Owner / `download` share | `api`        | **Implemented — Phase 3**                        |
 | `GET`    | `/api/files/:id/preview`            | Owner / Any active share | `api`        | Planned — Phase 4                                |
-| `POST`   | `/api/files/:id/verify`             | Owner                    | `api`        | Planned — Phase 3                                |
-| `DELETE` | `/api/files/:id`                    | Owner                    | `api`        | Planned — Phase 3                                |
+| `POST`   | `/api/files/:id/verify`             | Owner                    | `api`        | **Implemented — Phase 3**                        |
+| `DELETE` | `/api/files/:id`                    | Owner                    | `api`        | **Implemented — Phase 3**                        |
 | `GET`    | `/api/files/:id/shares`             | Owner                    | `api`        | Planned — Phase 4                                |
 | `POST`   | `/api/files/:id/shares`             | Owner                    | `api`        | Planned — Phase 4                                |
 | `PATCH`  | `/api/shares/:id`                   | Owner                    | `api`        | Planned — Phase 4                                |
@@ -305,12 +305,13 @@ const { data } = await api.post("/files", formData);
 
 ---
 
-### `GET /api/files` — Planned (Phase 3)
+### `GET /api/files` — **Implemented (Phase 3)**
 
-Lists files owned by the authenticated user (metadata only, including `sha256`).
+Lists files owned by the authenticated user (sanitized metadata only, including `sha256`), ordered newest first (`createdAt DESC`).
 
 - **Auth:** Required (user)
 - **Response `200`:** `{ "files": [ /* file metadata objects */ ] }`
+- **Errors:** `401` unauthenticated
 
 ### `GET /api/files/shared-with-me` — Planned (Phase 4)
 
@@ -319,24 +320,26 @@ Lists files actively shared with the authenticated user (non-revoked, non-expire
 - **Auth:** Required (user)
 - **Response `200`:** `{ "files": [ /* shared file metadata objects */ ] }`
 
-### `GET /api/files/:id` — Planned (Phase 3)
+### `GET /api/files/:id` — **Implemented (Phase 3)**
 
-Returns metadata (including `sha256`) for a single file. `:id` must be a valid UUID.
+Returns sanitized metadata (including `sha256`) for a single file. `:id` must be a valid UUID. Unauthorized access to an existing file logs `ACCESS_DENIED` while returning `404`.
 
-- **Auth:** Owner or active share (`view` or `download`)
-- **Errors:** `400` invalid UUID, `401` unauthenticated, `404` unknown or unauthorized file
+- **Auth:** Owner (Phase 4 extends this to active shares)
+- **Response `200`:** `{ "file": { /* sanitized file metadata */ } }`
+- **Errors:** `400` `{ "error": "Invalid file ID" }`, `401` unauthenticated, `404` `{ "error": "Not found" }`
 
-### `GET /api/files/:id/download` — Planned (Phase 3)
+### `GET /api/files/:id/download` — **Implemented (Phase 3)**
 
-Decrypts the stored ciphertext, verifies both the AES-GCM auth tag and plaintext SHA-256 (`timingSafeEqual`), and streams the file as an attachment. Audits `FILE_DOWNLOAD`, or `INTEGRITY_FAILURE` on tampering/mismatch.
+Decrypts the stored ciphertext, verifies both the AES-GCM auth tag and plaintext SHA-256 (`timingSafeEqual`), and returns the plaintext bytes as an attachment. Audits `FILE_DOWNLOAD`, `ACCESS_DENIED` (if an existing file is requested without permission), or `INTEGRITY_FAILURE` on tampering/mismatch.
 
-- **Auth:** Owner or active `download` share (returns `404` for `view`-only share)
+- **Auth:** Owner (Phase 4 extends this to active `download` shares; `view`-only shares return `404`)
 - **Response Headers:**
   - `Content-Type: <stored mimeType>`
-  - `Content-Disposition: attachment; filename*=UTF-8''<encodedName>`
+  - `Content-Disposition: attachment; filename="<asciiFallback>"; filename*=UTF-8''<encodedName>`
   - `X-Content-Type-Options: nosniff`
   - `Cache-Control: no-store`
-- **Errors:** `404` missing/unauthorized, `500` generic integrity check failure
+  - `Content-Length: <plaintext byte length>`
+- **Errors:** `400` `{ "error": "Invalid file ID" }`, `401` unauthenticated, `404` `{ "error": "Not found" }`, `500` `{ "error": "File integrity verification failed" }` (or generic `500` on storage failure)
 
 **Frontend Download Example:**
 
@@ -359,19 +362,21 @@ Same decrypt + verify pipeline as download, served with `Content-Disposition: in
 - **Auth:** Owner or any active share (`view` or `download`)
 - **Note:** `"view"` is an access-level distinction, not DRM.
 
-### `POST /api/files/:id/verify` — Planned (Phase 3)
+### `POST /api/files/:id/verify` — **Implemented (Phase 3)**
 
-Runs on-demand integrity verification (fetch → unwrap → decrypt → compare SHA-256). Audits `INTEGRITY_FAILURE` on failure.
+Runs owner-only on-demand integrity verification (fetch → unwrap → decrypt → compare SHA-256). Audits `INTEGRITY_FAILURE` on tampering/mismatch and `ACCESS_DENIED` on unauthorized existing-file access.
 
 - **Auth:** Owner only (`404` otherwise)
 - **Response `200`:** `{ "verified": true, "sha256": "<64-char hex>" }`
+- **Errors:** `400` `{ "error": "Invalid file ID" }`, `401` unauthenticated, `404` `{ "error": "Not found" }`, `500` `{ "error": "File integrity verification failed" }`
 
-### `DELETE /api/files/:id` — Planned (Phase 3)
+### `DELETE /api/files/:id` — **Implemented (Phase 3)**
 
-Deletes the encrypted object from Supabase Storage and deletes the `files` row (cascading shares and links). Audits `FILE_DELETE`.
+Deletes the encrypted object from Supabase Storage first (so transient storage failures do not leave unreachable orphans), then deletes the `files` row (cascading shares and links). Audits `FILE_DELETE` (or `ACCESS_DENIED` on unauthorized existing-file access).
 
 - **Auth:** Owner only (`404` otherwise)
-- **Response `200` / `204`:** Deleted confirmation
+- **Response `204`:** No Content (empty body)
+- **Errors:** `400` `{ "error": "Invalid file ID" }`, `401` unauthenticated, `404` `{ "error": "Not found" }`, `500` `{ "error": "Internal server error" }`
 
 ---
 

@@ -2,27 +2,27 @@
 
 ## Context
 
-This document defines the backend architecture (`backend/`) for **The Lockbox**, aligned with [REQUIREMENTS.md](./REQUIREMENTS.md) and [API_SPECIFICATION.md](./API_SPECIFICATION.md). Tooling (Phase T), the security baseline (Phase 0), audit logging foundation (Phase 1), and encrypted file upload/storage (Phase 2 backend) are implemented. File management, sharing, expiring links, and audit/admin endpoints remain planned.
+This document defines the backend architecture (`backend/`) for **The Lockbox**, aligned with [REQUIREMENTS.md](./REQUIREMENTS.md) and [API_SPECIFICATION.md](./API_SPECIFICATION.md). Tooling (Phase T), the security baseline (Phase 0), audit logging foundation (Phase 1), encrypted file upload/storage (Phase 2), and file management/integrity verification (Phase 3) are implemented. User sharing, expiring links, and audit/admin read endpoints remain planned.
 
 ---
 
 ## 1. Current Backend State
 
-| Area                                                    | Status          | Where                                                                                                         |
-| ------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------- |
-| Email/password + Google OAuth (FR-01)                   | **Implemented** | `auth.js` (Better Auth, scrypt default, `socialProviders.google`)                                             |
-| Cookie sessions / logout (FR-02)                        | **Implemented** | `session` table, Better Auth handler at `/api/auth/{*any}`                                                    |
-| Profile endpoints (FR-03)                               | **Available**   | Better Auth `update-user` / `change-password` endpoints (unused by client UI until Phase 6)                   |
-| Admin RBAC plugin & middleware (FR-13)                  | **Partial**     | `auth.js` `admin()` plugin, `middleware/authMiddleware.js` (`authenticateAdmin`); audit API pending           |
-| Security baseline (§5.6)                                | **Implemented** | `config/env.js`, `helmet`, `middleware/rateLimit.js`, `forwardTrustedClientIp`, `errorHandler`                |
-| Audit logging (FR-12)                                   | **Implemented** | `db/schema.js` (`audit_logs`), `services/audit.service.js`, `services/authAudit.hooks.js`                     |
-| Supabase Storage (FR-05)                                | **Implemented** | Private `secure-files` bucket via `config/supabase.js` and `services/storage.service.js`                      |
-| File upload, validation & encryption (FR-04/05/11 hash) | **Implemented** | `middleware/upload.js`, `services/fileValidation.service.js`, `services/crypto.service.js`, `POST /api/files` |
-| File list / download / delete / verify (FR-06/11)       | **Not started** | Phase 3                                                                                                       |
-| User sharing & preview (FR-07/08/10)                    | **Not started** | Phase 4                                                                                                       |
-| Expiring share links (FR-09/10)                         | **Not started** | Phase 5                                                                                                       |
-| Audit log read endpoints & admin hooks (FR-12/13)       | **Not started** | Phase 6                                                                                                       |
-| DB schema                                               | **Partial**     | `user`, `session`, `account`, `verification`, `audit_logs`, `files` (migrations `0000`–`0004`)                |
+| Area                                                    | Status          | Where                                                                                                                  |
+| ------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Email/password + Google OAuth (FR-01)                   | **Implemented** | `auth.js` (Better Auth, scrypt default, `socialProviders.google`)                                                      |
+| Cookie sessions / logout (FR-02)                        | **Implemented** | `session` table, Better Auth handler at `/api/auth/{*any}`                                                             |
+| Profile endpoints (FR-03)                               | **Available**   | Better Auth `update-user` / `change-password` endpoints (unused by client UI until Phase 6)                            |
+| Admin RBAC plugin & middleware (FR-13)                  | **Partial**     | `auth.js` `admin()` plugin, `middleware/authMiddleware.js` (`authenticateAdmin`); audit API pending                    |
+| Security baseline (§5.6)                                | **Implemented** | `config/env.js`, `helmet`, `middleware/rateLimit.js`, `forwardTrustedClientIp`, `errorHandler`                         |
+| Audit logging (FR-12)                                   | **Implemented** | `db/schema.js` (`audit_logs`), `services/audit.service.js`, `services/authAudit.hooks.js`                              |
+| Supabase Storage (FR-05)                                | **Implemented** | Private `secure-files` bucket via `config/supabase.js` and `services/storage.service.js`                               |
+| File upload, validation & encryption (FR-04/05/11 hash) | **Implemented** | `middleware/upload.js`, `services/fileValidation.service.js`, `services/crypto.service.js`, `POST /api/files`          |
+| File list / download / delete / verify (FR-06/11)       | **Implemented** | `services/access.service.js`, `services/fileContent.service.js`, `middleware/validateParams.js`, `files.controller.js` |
+| User sharing & preview (FR-07/08/10)                    | **Not started** | Phase 4                                                                                                                |
+| Expiring share links (FR-09/10)                         | **Not started** | Phase 5                                                                                                                |
+| Audit log read endpoints & admin hooks (FR-12/13)       | **Not started** | Phase 6                                                                                                                |
+| DB schema                                               | **Partial**     | `user`, `session`, `account`, `verification`, `audit_logs`, `files` (migrations `0000`–`0004`)                         |
 
 ---
 
@@ -30,6 +30,7 @@ This document defines the backend architecture (`backend/`) for **The Lockbox**,
 
 - **Resolved (Phase 0):** Fail-fast `config/env.js` loading `dotenv/config` before app setup; env-driven `CLIENT_URL` and `BETTER_AUTH_URL`; `helmet` headers; auth and `/api` rate limiters; Better Auth `rateLimit: { enabled: true }` + `forwardTrustedClientIp`; central `errorHandler` + `notFound`; unused `express-session` removed.
 - **Resolved (Phase 2):** Dedicated upload rate limiter (`createUploadLimiter`), Multer 10 MB cap, magic-byte/UTF-8 validation, AES-256-GCM envelope encryption, and orphan storage cleanup.
+- **Resolved (Phase 3):** Centralized file authorization (`access.service.js` + `ACCESS_DENIED` audit on unauthorized existing-file access with uniform `404`), UUID param validation (`validateParams.js`), shared decrypt + SHA-256 verification pipeline (`fileContent.service.js`), RFC 6266/5987 attachment headers, and storage-first file deletion.
 - **Open (accepted for scope):** No email verification or password complexity policy beyond Better Auth's default 8-char minimum (consider documenting `maxPasswordLength`).
 - **Open (Phase 4–5):** Preview sandbox CSP header and strict public-link rate limiter.
 - **Ongoing rule:** `user.role` is nullable in DB; rely on `admin({ defaultRole: "user" })` and treat `null` as non-admin (`authenticateAdmin` checks `=== "admin"`).
@@ -56,20 +57,22 @@ backend/
     errorHandler.js           # notFound + central errorHandler (done)
     rateLimit.js              # auth, /api, upload limiters + forwardTrustedClientIp (done); public-link limiter planned
     upload.js                 # multer memoryStorage, 10 MB / 1 file + MulterError audit (done)
+    validateParams.js         # isValidUuid + validateUuidParam middleware (done)
   services/
     audit.service.js          # logEvent + sanitizeDetails (done)
     authAudit.hooks.js        # Better Auth before/after audit hooks (done)
     crypto.service.js         # AES-256-GCM envelope encrypt/decrypt, sha256, verifySha256, hashToken (done)
     fileValidation.service.js # sanitizeFilename, 13 MIME types / 14 extensions, magic-byte & UTF-8 checks (done)
     storage.service.js        # putObject, getObject, deleteObject (done — sole Supabase caller)
-    access.service.js         # planned (Phases 3–4): getFileAccess(userId, fileId) → 'owner'|'download'|'view'|null
+    access.service.js         # getAuthorizedFile / getFileAccess (owner done; Phase 4 adds active shares)
+    fileContent.service.js    # fetchAndVerifyFile + FileIntegrityError (done; reused by Phases 4–5)
   controllers/
-    files.controller.js       # uploadFile done; list/get/download/preview/verify/delete planned
+    files.controller.js       # upload/list/get/download/verify/delete done; preview planned (Phase 4)
     shares.controller.js      # planned (Phase 4)
     links.controller.js       # planned (Phase 5)
     audit.controller.js       # planned (Phase 6)
   routes/
-    files.routes.js           # POST / done; remaining routes planned
+    files.routes.js           # POST /, GET /, GET /:id, GET /:id/download, POST /:id/verify, DELETE /:id done
     shares.routes.js          # planned (Phase 4)
     links.routes.js           # planned (Phase 5)
     audit.routes.js           # planned (Phase 6)
@@ -122,10 +125,10 @@ share_links (planned — Phase 5)
 ## 5. Authentication & Authorization Flow
 
 - **AuthN:** Better Auth issues DB-backed HttpOnly cookies and resolves sessions via `authenticate` (`auth.api.getSession`). Google OAuth redirects through `/api/auth/callback/google` back to `CLIENT_URL`.
-- **AuthZ (planned `services/access.service.js`):** Single entry point `getFileAccess(userId, fileId)`:
+- **AuthZ (`services/access.service.js`, owner checks implemented; shares planned Phase 4):** Single entry point `getFileAccess(userId, fileId)` / `getAuthorizedFile(userId, fileId)`:
   - owner → `'owner'`
-  - else active share (`revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`) → its permission (`'view'` or `'download'`)
-  - else `null` → respond `404`
+  - else active share (`revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`, Phase 4) → its permission (`'view'` or `'download'`)
+  - else `null` → respond `404` (audits `ACCESS_DENIED` when the file exists)
 - **Admin:** `authenticateAdmin` guards `/api/admin/*` (`403` for non-admin); user management runs through Better Auth admin plugin endpoints.
 
 ---
@@ -133,7 +136,9 @@ share_links (planned — Phase 5)
 ## 6. Upload, Download & Preview Pipeline
 
 - **Upload (`POST /api/files`, implemented):** `authenticate` → `createUploadLimiter()` → `uploadSingleFile` (Multer `memoryStorage`, 10 MB / 1 file) → `validateUploadedFile` (extension allowlist, magic-byte / UTF-8 check, filename sanitize) → plaintext `sha256` → `encryptFile` → `storageService.putObject` (`<ownerId>/<fileId>.enc`, `application/octet-stream`) → DB insert (deletes storage object on failure) → audit `FILE_UPLOAD` / `FILE_UPLOAD_REJECTED` → return sanitized metadata (never keys/IVs/`storagePath`).
-- **Download (planned Phase 3):** `authenticate` → `getFileAccess` (owner or `download`) → `getObject` → `decryptFile` (GCM auth tag check) → `verifySha256` (`timingSafeEqual`) → mismatch returns generic `500` + audits `INTEGRITY_FAILURE`; success sends `Content-Disposition: attachment; filename*=UTF-8''...`, stored `Content-Type`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` + audits `FILE_DOWNLOAD`.
+- **Download (`GET /api/files/:id/download`, implemented):** `authenticate` → `validateUuidParam` → `accessService.getAuthorizedFile` (owner or `download`) → `fileContentService.fetchAndVerifyFile` (`getObject` → `decryptFile` GCM tag check → `verifySha256` `timingSafeEqual`) → integrity failure returns `500 { error: "File integrity verification failed" }` + audits `INTEGRITY_FAILURE`; success sends `Content-Type`, RFC 6266/5987 `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, `Content-Length` + audits `FILE_DOWNLOAD`.
+- **On-Demand Verify (`POST /api/files/:id/verify`, implemented):** Owner-only; runs `fetchAndVerifyFile`, returns `200 { verified: true, sha256 }` on success or `500 { error: "File integrity verification failed" }` + audits `INTEGRITY_FAILURE` on tampering.
+- **Delete (`DELETE /api/files/:id`, implemented):** Owner-only; deletes storage object first (`deleteObject`) to prevent unreachable orphans, then deletes the `files` DB row, audits `FILE_DELETE`, and returns `204`.
 - **Preview (planned Phase 4):** Same decrypt + verify pipeline with `Content-Disposition: inline` for safe types (images, PDF, plain text) and a restrictive sandbox CSP header.
 
 ---

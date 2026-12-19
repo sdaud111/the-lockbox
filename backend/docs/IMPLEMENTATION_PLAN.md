@@ -11,7 +11,7 @@ Phased backend roadmap derived from [REQUIREMENTS.md](./REQUIREMENTS.md) and [AR
 | Email/password, Google OAuth, cookie sessions, `admin` plugin (FR-01/02)    | ✅ Implemented (Better Auth)              |
 | Audit logging foundation: `audit_logs`, `logEvent`, auth hooks (FR-12)      | ✅ Implemented (Phase 1)                  |
 | Encrypted upload, validation, Supabase Storage, `files` table (FR-04/05)    | ✅ Implemented (Phase 2 backend complete) |
-| File list / metadata / download / delete / integrity verify (FR-06/11)      | ⬜ Pending (Phase 3)                      |
+| File list / metadata / download / delete / integrity verify (FR-06/11)      | ✅ Implemented (Phase 3)                  |
 | User sharing, permissions, inline preview, revocation (FR-07/08/10)         | ⬜ Pending (Phase 4)                      |
 | Expiring share links & public rate-limited endpoints (FR-09/10)             | ⬜ Pending (Phase 5)                      |
 | Audit log read APIs & admin action audit hooks (FR-12/13)                   | ⬜ Pending (Phase 6)                      |
@@ -24,7 +24,7 @@ Phase T (tooling: formatting + test harness)  ✅ done
    └─> Phase 0 (security baseline)  ✅ done
    └─> Phase 1 (audit logging foundation)  ✅ done
           └─> Phase 2 (encrypted upload + storage)  ✅ done
-                 └─> Phase 3 (file management + integrity verify)
+                 └─> Phase 3 (file management + integrity verify)  ✅ done
                         ├─> Phase 4 (user sharing + preview) ─> Phase 5 (expiring share links)
                         └─> Phase 6 (audit read APIs + admin audit hooks)  [can run parallel to 4–5]
                                                     └─> Phase 7 (hardening + final verification)
@@ -77,16 +77,15 @@ Phase T (tooling: formatting + test harness)  ✅ done
 
 ---
 
-## Phase 3: File Management and Integrity Verification (FR-06, FR-11)
+## Phase 3: File Management and Integrity Verification (FR-06, FR-11) ✅ Complete
 
-**Depends on:** Phase 2.
-
-- `services/access.service.js`: `getFileAccess(userId, fileId)` returning `'owner'` or `null` (extended in Phase 4).
-- `GET /api/files`, `GET /api/files/:id`, `GET /api/files/:id/download`, `POST /api/files/:id/verify`, `DELETE /api/files/:id`.
-- Download pipeline: fetch ciphertext → unwrap DEK → decrypt (GCM tag check) → verify SHA-256 with `timingSafeEqual` → send with `Content-Disposition: attachment; filename*=UTF-8''...`, `nosniff`, `no-store`. Audit `FILE_DOWNLOAD` or `INTEGRITY_FAILURE`.
-- Delete removes storage object and DB row; audit `FILE_DELETE`.
-- Validate `:id` as UUID; return `404` for non-owners and unknown IDs.
-- **Verify:** automated tests + manual tamper test (corrupted ciphertext or altered `sha256` fails with integrity error and `INTEGRITY_FAILURE` row).
+- `middleware/validateParams.js`: `isValidUuid` and `validateUuidParam` returning `400 { error: "Invalid file ID" }` for malformed `:id` params before hitting Postgres.
+- `services/access.service.js`: `getAuthorizedFile` and `getFileAccess` returning `'owner'` or `null` (extensible for active shares in Phase 4); unauthorized access to existing files logs `ACCESS_DENIED` while returning uniform `404`.
+- `services/fileContent.service.js`: shared `fetchAndVerifyFile` + `FileIntegrityError` (fetch ciphertext → unwrap & decrypt with GCM tag check → constant-time SHA-256 verification; reused by Phases 4–5).
+- `GET /api/files`, `GET /api/files/:id`, `GET /api/files/:id/download`, `POST /api/files/:id/verify`, `DELETE /api/files/:id` in `controllers/files.controller.js` and `routes/files.routes.js`.
+- Download sends `Content-Type`, RFC 6266/5987 `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, `Content-Length`, and audits `FILE_DOWNLOAD` (or `INTEGRITY_FAILURE` with `500` on tampering).
+- Delete removes the Supabase Storage object first, then deletes the DB row, audits `FILE_DELETE`, and returns `204 No Content`.
+- Tests: `accessService.test.js`, `fileContentService.test.js`, `filesManagement.test.js`.
 
 ---
 
