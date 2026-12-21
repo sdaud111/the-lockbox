@@ -85,9 +85,9 @@ All limiters use per-IP counters and return IETF draft-8 `RateLimit` / `RateLimi
 | `POST`   | `/api/auth/update-user`             | User                     | `authClient` | Available via Better Auth (UI Planned — Phase 6) |
 | `POST`   | `/api/auth/change-password`         | User                     | `authClient` | Available via Better Auth (UI Planned — Phase 6) |
 | `GET`    | `/api/auth/admin/list-users`        | Admin                    | `authClient` | Available via Better Auth (UI Planned — Phase 6) |
-| `POST`   | `/api/auth/admin/set-role`          | Admin                    | `authClient` | Available via Better Auth (UI & hooks — Phase 6) |
-| `POST`   | `/api/auth/admin/ban-user`          | Admin                    | `authClient` | Available via Better Auth (UI & hooks — Phase 6) |
-| `POST`   | `/api/auth/admin/unban-user`        | Admin                    | `authClient` | Available via Better Auth (UI & hooks — Phase 6) |
+| `POST`   | `/api/auth/admin/set-role`          | Admin                    | `authClient` | Implemented (audit hooks — Phase 6; UI Planned)  |
+| `POST`   | `/api/auth/admin/ban-user`          | Admin                    | `authClient` | Implemented (audit hooks — Phase 6; UI Planned)  |
+| `POST`   | `/api/auth/admin/unban-user`        | Admin                    | `authClient` | Implemented (audit hooks — Phase 6; UI Planned)  |
 | `POST`   | `/api/files`                        | User                     | `api`        | **Implemented — Phase 2**                        |
 | `GET`    | `/api/files`                        | User                     | `api`        | **Implemented — Phase 3**                        |
 | `GET`    | `/api/files/shared-with-me`         | User                     | `api`        | **Implemented — Phase 4**                        |
@@ -106,8 +106,8 @@ All limiters use per-IP counters and return IETF draft-8 `RateLimit` / `RateLimi
 | `GET`    | `/api/public/links/:token`          | Public (rate-limited)    | `api`        | **Implemented — Phase 5**                        |
 | `GET`    | `/api/public/links/:token/download` | Public (rate-limited)    | `api`        | **Implemented — Phase 5**                        |
 | `GET`    | `/api/public/links/:token/preview`  | Public (rate-limited)    | `api`        | **Implemented — Phase 5**                        |
-| `GET`    | `/api/audit-logs`                   | User                     | `api`        | Planned — Phase 6                                |
-| `GET`    | `/api/admin/audit-logs`             | Admin                    | `api`        | Planned — Phase 6                                |
+| `GET`    | `/api/audit-logs`                   | User                     | `api`        | **Implemented — Phase 6**                        |
+| `GET`    | `/api/admin/audit-logs`             | Admin                    | `api`        | **Implemented — Phase 6**                        |
 
 ---
 
@@ -214,14 +214,14 @@ Returns the active `{ user, session }` or `null`. In React components, prefer `u
   });
   ```
 
-### Admin User Management Endpoints — Available via Better Auth (UI & audit hooks Planned — Phase 6)
+### Admin User Management Endpoints — Implemented Audit Hooks (UI Planned — Phase 6)
 
-Requires an authenticated user with `role === "admin"`. Provided by Better Auth's `admin` plugin (`adminClient()` on frontend).
+Requires an authenticated user with `role === "admin"`. Provided by Better Auth's `admin` plugin (`adminClient()` on frontend). Backend `hooks.after` records `ADMIN_ROLE_CHANGE` for `set-role` and `ADMIN_BAN_USER` (`details.operation: "ban" | "unban"`) for `ban-user` and `unban-user`, including failed attempts (`success: false` with error `code`).
 
 - **`GET /api/auth/admin/list-users`** — `authClient.admin.listUsers({ query: { limit, offset, searchValue } })`
-- **`POST /api/auth/admin/set-role`** — `authClient.admin.setRole({ userId, role: "user" | "admin" })`
-- **`POST /api/auth/admin/ban-user`** — `authClient.admin.banUser({ userId, banReason, banExpiresIn })`
-- **`POST /api/auth/admin/unban-user`** — `authClient.admin.unbanUser({ userId })`
+- **`POST /api/auth/admin/set-role`** — `authClient.admin.setRole({ userId, role: "user" | "admin" })` (audits `ADMIN_ROLE_CHANGE`)
+- **`POST /api/auth/admin/ban-user`** — `authClient.admin.banUser({ userId, banReason, banExpiresIn })` (audits `ADMIN_BAN_USER` with `details.operation: "ban"`)
+- **`POST /api/auth/admin/unban-user`** — `authClient.admin.unbanUser({ userId })` (audits `ADMIN_BAN_USER` with `details.operation: "unban"`)
 
 ---
 
@@ -666,23 +666,94 @@ Public, strictly rate-limited (`30 req / 15 min / IP`) inline preview endpoint f
 
 ---
 
-## 7. Audit Logs & Activity API (`Planned — Phase 6`)
+## 7. Audit Logs & Activity API (`Implemented — Phase 6`)
 
 `audit_logs` is append-only; no update or delete endpoints exist. Sensitive fields (`password`, `token`, `secret`, keys, IVs, auth tags, cookies, file content) and binary data are redacted server-side before storage.
 
-### `GET /api/audit-logs` — Planned (Phase 6)
+Both endpoints return `Cache-Control: no-store`, order results newest first (`createdAt DESC, id DESC`), reject duplicate query-parameter arrays with `400`, and treat empty query strings as omitted.
 
-Returns the authenticated user's own activity records.
+### `GET /api/audit-logs` — **Implemented (Phase 6)**
+
+Returns the authenticated user's own activity records, strictly scoped to `req.user.id` (ignores any client-supplied filter parameters such as `userId`).
 
 - **Auth:** Required (user)
-- **Query params:** `page`, `limit`
+- **Query params:**
+  - `page` — positive integer, default `1`
+  - `limit` — positive integer `1..100`, default `20`
+- **Response `200 OK`** (`Cache-Control: no-store`):
 
-### `GET /api/admin/audit-logs` — Planned (Phase 6)
+```json
+{
+  "logs": [
+    {
+      "id": "880e8400-e29b-41d4-a716-446655440001",
+      "actorUserId": "user-123",
+      "action": "FILE_UPLOAD",
+      "resourceType": "file",
+      "resourceId": "550e8400-e29b-41d4-a716-446655440000",
+      "success": true,
+      "ipAddress": "203.0.113.10",
+      "userAgent": "Mozilla/5.0",
+      "details": { "sizeBytes": 24812 },
+      "createdAt": "2026-12-20T12:00:00.000Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 1,
+    "totalPages": 1
+  }
+}
+```
 
-Returns system-wide activity records across all users.
+- **Errors:** `400` (`"Invalid page parameter"`, `"Invalid limit parameter"`), `401` `{ "error": "Unauthorized" }`
 
-- **Auth:** Admin (`403` for non-admin users)
-- **Query params:** `userId`, `action`, `from`, `to`, `page`, `limit`
+### `GET /api/admin/audit-logs` — **Implemented (Phase 6)**
+
+Returns system-wide activity records across all users with an optional `actor` summary (`LEFT JOIN user`) alongside `actorUserId`. Anonymous events and deleted-actor rows return `actor: null`.
+
+- **Auth:** Admin (`authenticateAdmin`; `403` for non-admin users)
+- **Query params:**
+  - `userId` — optional trimmed text ID (max `128` chars; Better Auth IDs are text, not restricted to UUID)
+  - `action` — optional `AUDIT_ACTIONS` enum value
+  - `from` — optional ISO-8601 timestamp or `YYYY-MM-DD` date (normalized to `00:00:00.000Z`; rejects calendar rollovers such as `2026-02-31`)
+  - `to` — optional ISO-8601 timestamp or `YYYY-MM-DD` date (normalized to `23:59:59.999Z` so the end date is inclusive; must be `>= from`)
+  - `page` — positive integer, default `1`
+  - `limit` — positive integer `1..100`, default `20`
+- **Response `200 OK`** (`Cache-Control: no-store`):
+
+```json
+{
+  "logs": [
+    {
+      "id": "880e8400-e29b-41d4-a716-446655440001",
+      "actorUserId": "admin-456",
+      "action": "ADMIN_ROLE_CHANGE",
+      "resourceType": "user",
+      "resourceId": "user-123",
+      "success": true,
+      "ipAddress": "203.0.113.10",
+      "userAgent": "Mozilla/5.0",
+      "details": { "targetUserId": "user-123", "role": "admin" },
+      "createdAt": "2026-12-20T12:00:00.000Z",
+      "actor": {
+        "id": "admin-456",
+        "name": "Grace Hopper",
+        "email": "grace@example.com"
+      }
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 1,
+    "totalPages": 1
+  }
+}
+```
+
+- **Errors:** `400` (`"Invalid page parameter"`, `"Invalid limit parameter"`, `"Invalid userId filter"`, `"Invalid action filter"`, `"Invalid 'from' date"`, `"Invalid 'to' date"`, `"'from' date must be before or equal to 'to' date"`), `401` `{ "error": "Unauthorized" }`, `403` `{ "error": "You are not an admin" }`
 
 ### Audit Log Object Shape
 
@@ -700,6 +771,8 @@ Returns system-wide activity records across all users.
   "createdAt": "ISO-8601"
 }
 ```
+
+`GET /api/admin/audit-logs` additionally includes `"actor": { "id": "string", "name": "string", "email": "string" } | null` on each row.
 
 ### `AUDIT_ACTIONS` Enum Values (from `backend/db/schema.js`)
 

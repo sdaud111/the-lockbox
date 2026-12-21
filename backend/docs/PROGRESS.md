@@ -2,7 +2,7 @@
 
 Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) and [REQUIREMENTS.md](./REQUIREMENTS.md).
 
-**Overall Backend Status:** Phases **T, 0, 1, 2, 3, 4, and 5** are complete on the backend. Phases **6–7** remain pending.
+**Overall Backend Status:** Phases **T, 0, 1, 2, 3, 4, 5, and 6** are complete on the backend. Phase **7** remains pending.
 
 ---
 
@@ -17,7 +17,7 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 | 3     | File management & integrity verify (FR-06/11) | ✅ Complete | `access.service`, `fileContent.service`, list/get/download/verify/delete  |
 | 4     | User-to-user sharing & preview (FR-07/08/10)  | ✅ Complete | `file_shares` table, share CRUD, inline preview with sandbox CSP          |
 | 5     | Expiring share links (FR-09/10)               | ✅ Complete | `share_links` table, owner/public link endpoints, public-link limiter     |
-| 6     | Audit read APIs & admin hooks (FR-12/13)      | ⬜ Pending  | `/api/audit-logs`, `/api/admin/audit-logs`, admin action hooks            |
+| 6     | Audit read APIs & admin hooks (FR-12/13)      | ✅ Complete | `/api/audit-logs`, `/api/admin/audit-logs`, admin action hooks            |
 | 7     | Hardening & final verification                | ⬜ Pending  | Security review, HTTPS production check, final test/format verification   |
 
 ---
@@ -35,8 +35,8 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 - [x] **FR-09: Expiring Share Links** — `share_links` table with SHA-256 `token_hash`, `1h`/`24h`/`7d` expiry presets, and public metadata/download/preview endpoints (Phase 5).
 - [x] **FR-10: Access Revocation** — Soft revocation (`revoked_at`) implemented for both user shares (Phase 4) and share links (Phase 5).
 - [x] **FR-11: File Integrity Verification** — Plaintext SHA-256 computed/stored on upload; AES-GCM tag + constant-time SHA-256 verification on download, preview, public link access, and `POST /api/files/:id/verify` (Phases 3–5).
-- [ ] **FR-12: Audit Logging** — `audit_logs`, `logEvent`, auth hooks, and file/share/preview/link/integrity/access-denied auditing done; admin action hooks and read APIs pending (Phase 6).
-- [ ] **FR-13: Administrative Functionality** — `admin` plugin and `authenticateAdmin` done; `/api/admin/audit-logs` and admin audit hooks pending (Phase 6).
+- [x] **FR-12: Audit Logging** — `audit_logs`, `logEvent`, auth/admin hooks, file/share/preview/link/integrity/access-denied auditing, and paginated read APIs complete (Phases 1–6).
+- [x] **FR-13: Administrative Functionality** — `admin` plugin, `authenticateAdmin`, `/api/admin/audit-logs`, and admin audit hooks complete (Phase 6).
 
 ---
 
@@ -118,12 +118,12 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 - [x] Audited `LINK_CREATE`, `LINK_ACCESS`, `LINK_REVOKE` (plus `ACCESS_DENIED` and `INTEGRITY_FAILURE`)
 - [x] Automated backend tests (`linksSchema.test.js`, `cryptoService.test.js`, `rateLimit.test.js`, `links.test.js`, `publicLinks.test.js`)
 
-### Phase 6: Audit Log APIs and Admin Hooks ⬜ Pending
+### Phase 6: Audit Log APIs and Admin Hooks ✅ Complete
 
-- [ ] `GET /api/audit-logs` (own events, paginated)
-- [ ] `GET /api/admin/audit-logs` (`authenticateAdmin`, filters + pagination)
-- [ ] Admin audit hooks for `ADMIN_ROLE_CHANGE` and `ADMIN_BAN_USER`
-- [ ] Automated backend tests
+- [x] `GET /api/audit-logs` (own events, paginated, `Cache-Control: no-store`, strictly scoped to `req.user.id`)
+- [x] `GET /api/admin/audit-logs` (`authenticateAdmin`, validated `userId`/`action`/`from`/`to` filters + pagination, `actor` summary)
+- [x] Admin audit hooks for `ADMIN_ROLE_CHANGE` (`/admin/set-role`) and `ADMIN_BAN_USER` (`/admin/ban-user`, `/admin/unban-user`)
+- [x] Automated backend tests (`authAuditHooks.test.js`, `auditLogs.test.js`)
 
 ### Phase 7: Hardening and Final Verification ⬜ Pending
 

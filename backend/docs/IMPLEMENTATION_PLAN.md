@@ -14,7 +14,7 @@ Phased backend roadmap derived from [REQUIREMENTS.md](./REQUIREMENTS.md) and [AR
 | File list / metadata / download / delete / integrity verify (FR-06/11)      | ✅ Implemented (Phase 3)                  |
 | User sharing, permissions, inline preview, revocation (FR-07/08/10)         | ✅ Implemented (Phase 4)                  |
 | Expiring share links & public rate-limited endpoints (FR-09/10)             | ✅ Implemented (Phase 5)                  |
-| Audit log read APIs & admin action audit hooks (FR-12/13)                   | ⬜ Pending (Phase 6)                      |
+| Audit log read APIs & admin action audit hooks (FR-12/13)                   | ✅ Implemented (Phase 6)                  |
 | Hardening, HTTPS deployment config & final verification                     | ⬜ Pending (Phase 7)                      |
 
 ## Phase Dependencies
@@ -26,7 +26,7 @@ Phase T (tooling: formatting + test harness)  ✅ done
           └─> Phase 2 (encrypted upload + storage)  ✅ done
                  └─> Phase 3 (file management + integrity verify)  ✅ done
                         ├─> Phase 4 (user sharing + preview)  ✅ done ─> Phase 5 (expiring share links)  ✅ done
-                        └─> Phase 6 (audit read APIs + admin audit hooks)  [can run parallel to 4–5]
+                        └─> Phase 6 (audit read APIs + admin audit hooks)  ✅ done
                                                     └─> Phase 7 (hardening + final verification)
 ```
 
@@ -110,14 +110,12 @@ Phase T (tooling: formatting + test harness)  ✅ done
 
 ---
 
-## Phase 6: Audit Log APIs and Admin Hooks (FR-12, FR-13)
+## Phase 6: Audit Log APIs and Admin Hooks (FR-12, FR-13) ✅ Complete
 
-**Depends on:** Phase 1 (can run parallel to Phases 4–5).
-
-- `GET /api/audit-logs` (authenticated user's own events, paginated).
-- `GET /api/admin/audit-logs` behind `authenticateAdmin` (filter by user, action, date range; paginated).
-- Admin audit hooks in `services/authAudit.hooks.js` (or companion hook module) logging `ADMIN_ROLE_CHANGE` and `ADMIN_BAN_USER`.
-- **Verify:** non-admin receives `403` on `/api/admin/*`; role change/ban emits audit rows; users only see their own events.
+- `services/authAudit.hooks.js`: extended `handleAuthAfterHook` for Better Auth admin routes `/admin/set-role` (`ADMIN_ROLE_CHANGE`, joining string/array roles), `/admin/ban-user` (`ADMIN_BAN_USER` with `details.operation: "ban"`, reason, expiry), and `/admin/unban-user` (`ADMIN_BAN_USER` with `details.operation: "unban"`), recording both successes and failures (`success: false`, error `code`).
+- `controllers/audit.controller.js`: `listOwnAuditLogs` (`GET /api/audit-logs`, strictly scoped to `req.user.id`, paginated) and `listAdminAuditLogs` (`GET /api/admin/audit-logs`, paginated with `LEFT JOIN user` actor summary and validated `userId`, `action`, ISO / `YYYY-MM-DD` `from`/`to` filters); both send `Cache-Control: no-store`, order by `created_at DESC, id DESC`, cap `limit` at `100`, and reject duplicate query arrays or calendar rollovers with `400`.
+- `routes/audit.routes.js` (`GET /api/audit-logs` behind `authenticate`) and `routes/admin.routes.js` (`GET /api/admin/audit-logs` behind `authenticateAdmin`), mounted in `app.js`.
+- Tests: expanded `tests/authAuditHooks.test.js` and added `tests/auditLogs.test.js` (`401`/`403`/`400`/`200`, actor summaries, date-only/ISO filters, scoping, failure resilience).
 
 ---
 

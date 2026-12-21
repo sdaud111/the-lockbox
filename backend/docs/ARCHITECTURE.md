@@ -2,27 +2,27 @@
 
 ## Context
 
-This document defines the backend architecture (`backend/`) for **The Lockbox**, aligned with [REQUIREMENTS.md](./REQUIREMENTS.md) and [API_SPECIFICATION.md](./API_SPECIFICATION.md). Tooling (Phase T), the security baseline (Phase 0), audit logging foundation (Phase 1), encrypted file upload/storage (Phase 2), file management/integrity verification (Phase 3), user-to-user sharing/preview (Phase 4), and expiring share links (Phase 5) are implemented. Audit/admin read endpoints and admin audit hooks remain planned.
+This document defines the backend architecture (`backend/`) for **The Lockbox**, aligned with [REQUIREMENTS.md](./REQUIREMENTS.md) and [API_SPECIFICATION.md](./API_SPECIFICATION.md). Tooling (Phase T), the security baseline (Phase 0), audit logging foundation (Phase 1), encrypted file upload/storage (Phase 2), file management/integrity verification (Phase 3), user-to-user sharing/preview (Phase 4), expiring share links (Phase 5), and audit log APIs/admin hooks (Phase 6) are implemented. Final hardening and verification (Phase 7) remain pending.
 
 ---
 
 ## 1. Current Backend State
 
-| Area                                                    | Status          | Where                                                                                                                  |
-| ------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Email/password + Google OAuth (FR-01)                   | **Implemented** | `auth.js` (Better Auth, scrypt default, `socialProviders.google`)                                                      |
-| Cookie sessions / logout (FR-02)                        | **Implemented** | `session` table, Better Auth handler at `/api/auth/{*any}`                                                             |
-| Profile endpoints (FR-03)                               | **Available**   | Better Auth `update-user` / `change-password` endpoints (unused by client UI until Phase 6)                            |
-| Admin RBAC plugin & middleware (FR-13)                  | **Partial**     | `auth.js` `admin()` plugin, `middleware/authMiddleware.js` (`authenticateAdmin`); audit API pending                    |
-| Security baseline (§5.6)                                | **Implemented** | `config/env.js`, `helmet`, `middleware/rateLimit.js`, `forwardTrustedClientIp`, `errorHandler`                         |
-| Audit logging (FR-12)                                   | **Implemented** | `db/schema.js` (`audit_logs`), `services/audit.service.js`, `services/authAudit.hooks.js`                              |
-| Supabase Storage (FR-05)                                | **Implemented** | Private `secure-files` bucket via `config/supabase.js` and `services/storage.service.js`                               |
-| File upload, validation & encryption (FR-04/05/11 hash) | **Implemented** | `middleware/upload.js`, `services/fileValidation.service.js`, `services/crypto.service.js`, `POST /api/files`          |
-| File list / download / delete / verify (FR-06/11)       | **Implemented** | `services/access.service.js`, `services/fileContent.service.js`, `middleware/validateParams.js`, `files.controller.js` |
-| User sharing & preview (FR-07/08/10)                    | **Implemented** | `file_shares` table, `access.service.js`, `files.controller.js` (shared-with-me/preview), `shares.controller.js`       |
-| Expiring share links (FR-09/10)                         | **Implemented** | `share_links` table, `createPublicLinkLimiter`, `links.controller.js`, `links.routes.js`                               |
-| Audit log read endpoints & admin hooks (FR-12/13)       | **Not started** | Phase 6                                                                                                                |
-| DB schema                                               | **Complete**    | `user`, `session`, `account`, `verification`, `audit_logs`, `files`, `file_shares`, `share_links` (`0000`–`0006`)      |
+| Area                                                    | Status          | Where                                                                                                                         |
+| ------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Email/password + Google OAuth (FR-01)                   | **Implemented** | `auth.js` (Better Auth, scrypt default, `socialProviders.google`)                                                             |
+| Cookie sessions / logout (FR-02)                        | **Implemented** | `session` table, Better Auth handler at `/api/auth/{*any}`                                                                    |
+| Profile endpoints (FR-03)                               | **Available**   | Better Auth `update-user` / `change-password` endpoints (unused by client UI until Phase 6)                                   |
+| Admin RBAC plugin & middleware (FR-13)                  | **Implemented** | `auth.js` `admin()` plugin, `middleware/authMiddleware.js` (`authenticateAdmin`), `routes/admin.routes.js`, admin audit hooks |
+| Security baseline (§5.6)                                | **Implemented** | `config/env.js`, `helmet`, `middleware/rateLimit.js`, `forwardTrustedClientIp`, `errorHandler`                                |
+| Audit logging (FR-12)                                   | **Implemented** | `db/schema.js` (`audit_logs`), `services/audit.service.js`, `services/authAudit.hooks.js`                                     |
+| Supabase Storage (FR-05)                                | **Implemented** | Private `secure-files` bucket via `config/supabase.js` and `services/storage.service.js`                                      |
+| File upload, validation & encryption (FR-04/05/11 hash) | **Implemented** | `middleware/upload.js`, `services/fileValidation.service.js`, `services/crypto.service.js`, `POST /api/files`                 |
+| File list / download / delete / verify (FR-06/11)       | **Implemented** | `services/access.service.js`, `services/fileContent.service.js`, `middleware/validateParams.js`, `files.controller.js`        |
+| User sharing & preview (FR-07/08/10)                    | **Implemented** | `file_shares` table, `access.service.js`, `files.controller.js` (shared-with-me/preview), `shares.controller.js`              |
+| Expiring share links (FR-09/10)                         | **Implemented** | `share_links` table, `createPublicLinkLimiter`, `links.controller.js`, `links.routes.js`                                      |
+| Audit log read endpoints & admin hooks (FR-12/13)       | **Implemented** | `controllers/audit.controller.js`, `routes/audit.routes.js`, `routes/admin.routes.js`, `services/authAudit.hooks.js`          |
+| DB schema                                               | **Complete**    | `user`, `session`, `account`, `verification`, `audit_logs`, `files`, `file_shares`, `share_links` (`0000`–`0006`)             |
 
 ---
 
@@ -33,6 +33,7 @@ This document defines the backend architecture (`backend/`) for **The Lockbox**,
 - **Resolved (Phase 3):** Centralized file authorization (`access.service.js` + `ACCESS_DENIED` audit on unauthorized existing-file access with uniform `404`), UUID param validation (`validateParams.js`), shared decrypt + SHA-256 verification pipeline (`fileContent.service.js`), RFC 6266/5987 attachment headers, and storage-first file deletion.
 - **Resolved (Phase 4):** Active-share authorization in `access.service.js`, anti-enumeration generic `200` on `POST /api/files/:id/shares`, self-share block, soft revocation (`revoked_at`), 10-type `PREVIEWABLE_MIME_TYPES` allowlist (excluding legacy `.doc`/`.xls`/`.ppt` and active web types), and `Content-Security-Policy: default-src 'none'; sandbox` on inline previews.
 - **Resolved (Phase 5):** Strict public-link rate limiter (`createPublicLinkLimiter`, 30 req / 15 min / IP), 256-bit `base64url` tokens stored only as SHA-256 `token_hash` (returned once with `Cache-Control: no-store`), uniform `404` without token-format oracle, capped presets (`1h`, `24h`, `7d`), soft revocation (`revoked_at`), atomic active-checked `access_count` increments, and sandboxed public inline preview.
+- **Resolved (Phase 6):** Paginated `GET /api/audit-logs` strictly scoped to `req.user.id`, `authenticateAdmin`-guarded `GET /api/admin/audit-logs` with validated `userId` (text, max 128 chars), `action` (`AUDIT_ACTIONS`), and UTC `from`/`to` filters (rejecting calendar rollovers and duplicate query-param arrays), `Cache-Control: no-store` on both endpoints, and Better Auth admin audit hooks (`ADMIN_ROLE_CHANGE`, `ADMIN_BAN_USER` with `details.operation: "ban" | "unban"`).
 - **Open (accepted for scope):** No email verification or password complexity policy beyond Better Auth's default 8-char minimum (consider documenting `maxPasswordLength`).
 - **Ongoing rule:** `user.role` is nullable in DB; rely on `admin({ defaultRole: "user" })` and treat `null` as non-admin (`authenticateAdmin` checks `=== "admin"`).
 
@@ -71,13 +72,13 @@ backend/
     files.controller.js       # upload/list/shared-with-me/get/download/preview/verify/delete (done)
     shares.controller.js      # list/create-or-upsert/update/revoke user shares (done)
     links.controller.js       # owner link list/create/revoke + public metadata/download/preview (done)
-    audit.controller.js       # planned (Phase 6)
+    audit.controller.js       # paginated own & filtered admin audit log queries (done)
   routes/
     files.routes.js           # /, /shared-with-me, /:id, /:id/download, /:id/preview, /:id/shares, /:id/links, /:id/verify (done)
     shares.routes.js          # PATCH /:id, DELETE /:id (done)
     links.routes.js           # DELETE /api/links/:id + rate-limited /api/public/links/:token(/download|/preview) (done)
-    audit.routes.js           # planned (Phase 6)
-    admin.routes.js           # planned (Phase 6)
+    audit.routes.js           # GET /api/audit-logs (done)
+    admin.routes.js           # GET /api/admin/audit-logs behind authenticateAdmin (done)
   tests/                      # node:test + Supertest suite with setup.js dummy env preload
 ```
 
@@ -168,6 +169,6 @@ share_links (implemented — migration 0006)
 
 ## 9. Middleware Order (`app.js`)
 
-`helmet()` → `cors({ origin: CLIENT_URL, credentials: true, exposedHeaders: ["Content-Disposition"] })` → `createAuthLimiter()` on `AUTH_RATE_LIMITED_PATHS` → `forwardTrustedClientIp` on `/api/auth` → `toNodeHandler(auth)` on `/api/auth/{*any}` (must stay before `express.json()`) → `createApiLimiter()` on `/api` → `express.json({ limit: "100kb" })` → app routers (`/api/files`, `/api/shares`, `/api/links`, `/api/public/links` with `createPublicLinkLimiter()`) → `notFound` → `errorHandler`.
+`helmet()` → `cors({ origin: CLIENT_URL, credentials: true, exposedHeaders: ["Content-Disposition"] })` → `createAuthLimiter()` on `AUTH_RATE_LIMITED_PATHS` → `forwardTrustedClientIp` on `/api/auth` → `toNodeHandler(auth)` on `/api/auth/{*any}` (must stay before `express.json()`) → `createApiLimiter()` on `/api` → `express.json({ limit: "100kb" })` → app routers (`/api/files`, `/api/shares`, `/api/links`, `/api/public/links` with `createPublicLinkLimiter()`, `/api/audit-logs`, `/api/admin`) → `notFound` → `errorHandler`.
 
 See [API_SPECIFICATION.md](./API_SPECIFICATION.md) for full request/response contracts and rate limits.
