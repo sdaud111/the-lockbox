@@ -33,6 +33,39 @@ function extractEmail(ctx, returned) {
     : undefined;
 }
 
+// Returns a trimmed non-empty string, or undefined otherwise.
+function extractNonEmptyString(value) {
+  return typeof value === "string" && value.trim().length > 0
+    ? value.trim()
+    : undefined;
+}
+
+// Extracts the target user ID from an admin hook response or request body.
+function extractTargetUserId(ctx, returned) {
+  const candidate = returned?.user?.id ?? ctx?.body?.userId;
+  if (typeof candidate === "string") {
+    const trimmed = candidate.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (typeof candidate === "number" && Number.isFinite(candidate)) {
+    return String(candidate);
+  }
+  return null;
+}
+
+// Extracts a role value (string or string array joined by comma) for auditing.
+function extractRoleValue(ctx, returned) {
+  const candidate = returned?.user?.role ?? ctx?.body?.role;
+  if (Array.isArray(candidate)) {
+    const roles = candidate
+      .filter((item) => typeof item === "string")
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
+    return roles.length > 0 ? roles.join(",") : undefined;
+  }
+  return extractNonEmptyString(candidate);
+}
+
 /**
  * Better Auth `hooks.before` handler.
  *
@@ -164,6 +197,76 @@ export async function handleAuthAfterHook(ctx) {
       resourceId: sessionId,
       success: !failed,
       details: code ? { code } : null,
+    });
+    return;
+  }
+
+  if (path === "/admin/set-role") {
+    const actorUserId = ctx.context?.session?.user?.id ?? null;
+    const targetUserId = extractTargetUserId(ctx, returned);
+    const role = extractRoleValue(ctx, returned);
+    const code = failed ? extractErrorCode(returned) : undefined;
+    const details = {
+      ...(targetUserId ? { targetUserId } : {}),
+      ...(role ? { role } : {}),
+      ...(code ? { code } : {}),
+    };
+    await logEvent(req, "ADMIN_ROLE_CHANGE", {
+      actorUserId,
+      resourceType: "user",
+      resourceId: targetUserId,
+      success: !failed,
+      details: Object.keys(details).length > 0 ? details : null,
+    });
+    return;
+  }
+
+  if (path === "/admin/ban-user") {
+    const actorUserId = ctx.context?.session?.user?.id ?? null;
+    const targetUserId = extractTargetUserId(ctx, returned);
+    const banReason = extractNonEmptyString(
+      returned?.user?.banReason ?? ctx?.body?.banReason,
+    );
+    const banExpires = returned?.user?.banExpires ?? undefined;
+    const banExpiresIn =
+      typeof ctx?.body?.banExpiresIn === "number" &&
+      Number.isFinite(ctx.body.banExpiresIn)
+        ? ctx.body.banExpiresIn
+        : undefined;
+    const code = failed ? extractErrorCode(returned) : undefined;
+    const details = {
+      operation: "ban",
+      ...(targetUserId ? { targetUserId } : {}),
+      ...(banReason ? { banReason } : {}),
+      ...(banExpires ? { banExpires } : {}),
+      ...(banExpiresIn !== undefined ? { banExpiresIn } : {}),
+      ...(code ? { code } : {}),
+    };
+    await logEvent(req, "ADMIN_BAN_USER", {
+      actorUserId,
+      resourceType: "user",
+      resourceId: targetUserId,
+      success: !failed,
+      details,
+    });
+    return;
+  }
+
+  if (path === "/admin/unban-user") {
+    const actorUserId = ctx.context?.session?.user?.id ?? null;
+    const targetUserId = extractTargetUserId(ctx, returned);
+    const code = failed ? extractErrorCode(returned) : undefined;
+    const details = {
+      operation: "unban",
+      ...(targetUserId ? { targetUserId } : {}),
+      ...(code ? { code } : {}),
+    };
+    await logEvent(req, "ADMIN_BAN_USER", {
+      actorUserId,
+      resourceType: "user",
+      resourceId: targetUserId,
+      success: !failed,
+      details,
     });
   }
 }
