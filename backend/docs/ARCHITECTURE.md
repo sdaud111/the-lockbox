@@ -2,7 +2,7 @@
 
 ## Context
 
-This document defines the backend architecture (`backend/`) for **The Lockbox**, aligned with [REQUIREMENTS.md](./REQUIREMENTS.md) and [API_SPECIFICATION.md](./API_SPECIFICATION.md). Tooling (Phase T), the security baseline (Phase 0), audit logging foundation (Phase 1), encrypted file upload/storage (Phase 2), file management/integrity verification (Phase 3), user-to-user sharing/preview (Phase 4), expiring share links (Phase 5), and audit log APIs/admin hooks (Phase 6) are implemented. Final hardening and verification (Phase 7) remain pending.
+This document defines the backend architecture (`backend/`) for **The Lockbox**, aligned with [REQUIREMENTS.md](./REQUIREMENTS.md) and [API_SPECIFICATION.md](./API_SPECIFICATION.md). All backend phases (**T and 0–7**) are implemented.
 
 ---
 
@@ -34,7 +34,8 @@ This document defines the backend architecture (`backend/`) for **The Lockbox**,
 - **Resolved (Phase 4):** Active-share authorization in `access.service.js`, anti-enumeration generic `200` on `POST /api/files/:id/shares`, self-share block, soft revocation (`revoked_at`), 10-type `PREVIEWABLE_MIME_TYPES` allowlist (excluding legacy `.doc`/`.xls`/`.ppt` and active web types), and `Content-Security-Policy: default-src 'none'; sandbox` on inline previews.
 - **Resolved (Phase 5):** Strict public-link rate limiter (`createPublicLinkLimiter`, 30 req / 15 min / IP), 256-bit `base64url` tokens stored only as SHA-256 `token_hash` (returned once with `Cache-Control: no-store`), uniform `404` without token-format oracle, capped presets (`1h`, `24h`, `7d`), soft revocation (`revoked_at`), atomic active-checked `access_count` increments, and sandboxed public inline preview.
 - **Resolved (Phase 6):** Paginated `GET /api/audit-logs` strictly scoped to `req.user.id`, `authenticateAdmin`-guarded `GET /api/admin/audit-logs` with validated `userId` (text, max 128 chars), `action` (`AUDIT_ACTIONS`), and UTC `from`/`to` filters (rejecting calendar rollovers and duplicate query-param arrays), `Cache-Control: no-store` on both endpoints, and Better Auth admin audit hooks (`ADMIN_ROLE_CHANGE`, `ADMIN_BAN_USER` with `details.operation: "ban" | "unban"`).
-- **Open (accepted for scope):** No email verification or password complexity policy beyond Better Auth's default 8-char minimum (consider documenting `maxPasswordLength`).
+- **Resolved (Phase 7):** Production `https://` enforcement added for `SUPABASE_URL` and numeric-only `TRUST_PROXY` hop count (`0` default) added in `config/env.js` and `app.js`; active-ban defense-in-depth rejection (`403 { error: "Account is banned" }`) added to `authenticate` and `authenticateAdmin`; Multer non-file multipart bounds (`fields: 5`, `fieldSize: 1024`, `parts: 6`) added to `middleware/upload.js`; central `Cache-Control: no-store` header added on `/api`; cross-cutting hardening tests added in `tests/securityHardening.test.js`.
+- **Open (accepted for scope):** No email verification or custom password complexity policy beyond Better Auth's built-in `8–128` character length bounds (`maxPasswordLength: 128`).
 - **Ongoing rule:** `user.role` is nullable in DB; rely on `admin({ defaultRole: "user" })` and treat `null` as non-admin (`authenticateAdmin` checks `=== "admin"`).
 
 ---
@@ -153,7 +154,7 @@ share_links (implemented — migration 0006)
 - **Master key (KEK):** 32 random bytes, base64 in `FILE_ENCRYPTION_KEY`, validated at startup in `config/env.js`.
 - **Per-file key (DEK):** Fresh 32 random bytes per upload; file encrypted with DEK, 12-byte random IV, and 16-byte GCM auth tag.
 - **Key wrapping:** DEK encrypted with KEK via AES-256-GCM (separate IV/tag), stored alongside file metadata. DEK buffer is zeroed in `finally` blocks after use.
-- **Known limitation:** Losing `FILE_ENCRYPTION_KEY` makes all stored files unrecoverable; env-stored KEK is not an HSM/KMS (out of scope).
+- **Known limitations:** Losing `FILE_ENCRYPTION_KEY` makes all stored files unrecoverable; env-stored KEK is not an HSM/KMS (out of scope); `"view"` is an access-level check (not DRM); uploads are buffered in memory up to 10 MB; rate-limiter counters are single-process in-memory; no email verification or password complexity policy beyond Better Auth's 8–128 char bounds.
 
 ---
 
@@ -169,6 +170,11 @@ share_links (implemented — migration 0006)
 
 ## 9. Middleware Order (`app.js`)
 
-`helmet()` → `cors({ origin: CLIENT_URL, credentials: true, exposedHeaders: ["Content-Disposition"] })` → `createAuthLimiter()` on `AUTH_RATE_LIMITED_PATHS` → `forwardTrustedClientIp` on `/api/auth` → `toNodeHandler(auth)` on `/api/auth/{*any}` (must stay before `express.json()`) → `createApiLimiter()` on `/api` → `express.json({ limit: "100kb" })` → app routers (`/api/files`, `/api/shares`, `/api/links`, `/api/public/links` with `createPublicLinkLimiter()`, `/api/audit-logs`, `/api/admin`) → `notFound` → `errorHandler`.
+`helmet()` → `cors({ origin: CLIENT_URL, credentials: true, exposedHeaders: ["Content-Disposition"] })` → `createAuthLimiter()` on `AUTH_RATE_LIMITED_PATHS` → `forwardTrustedClientIp` on `/api/auth` → `toNodeHandler(auth)` on `/api/auth/{*any}` (must stay before `express.json()`) → `createApiLimiter()` on `/api` → `Cache-Control: no-store` on `/api` → `express.json({ limit: "100kb" })` → app routers (`/api/files`, `/api/shares`, `/api/links`, `/api/public/links` with `createPublicLinkLimiter()`, `/api/audit-logs`, `/api/admin`) → `notFound` → `errorHandler`.
+
+### Production HTTPS Notes
+
+- When `NODE_ENV=production`, `config/env.js` requires `https://` for `BETTER_AUTH_URL`, `CLIENT_URL`, and `SUPABASE_URL`, and Better Auth marks session cookies `Secure` when `BETTER_AUTH_URL` uses `https://` or `NODE_ENV=production`.
+- When deploying behind a TLS-terminating reverse proxy, set `TRUST_PROXY=1` (or the exact numeric proxy hop count; default `0`) so `req.ip` reflects the client address for rate limiters, `forwardTrustedClientIp`, and `audit_logs`. Boolean `true` is rejected by `config/env.js` to prevent `X-Forwarded-For` spoofing.
 
 See [API_SPECIFICATION.md](./API_SPECIFICATION.md) for full request/response contracts and rate limits.

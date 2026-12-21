@@ -2,23 +2,23 @@
 
 Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) and [REQUIREMENTS.md](./REQUIREMENTS.md).
 
-**Overall Backend Status:** Phases **T, 0, 1, 2, 3, 4, 5, and 6** are complete on the backend. Phase **7** remains pending.
+**Overall Backend Status:** Phases **T and 0–7** are complete on the backend.
 
 ---
 
 ## Phase Summary
 
-| Phase | Scope                                         | Status      | Notes                                                                     |
-| ----- | --------------------------------------------- | ----------- | ------------------------------------------------------------------------- |
-| T     | Tooling (`node:test`, Supertest, root Oxfmt)  | ✅ Complete | `app.js` / `index.js` split, `tests/setup.js` dummy env preload           |
-| 0     | Security baseline                             | ✅ Complete | `config/env.js`, `helmet`, rate limiters, `errorHandler`, Better Auth cfg |
-| 1     | Audit logging foundation (FR-12)              | ✅ Complete | `audit_logs` table, `logEvent`, Better Auth audit hooks                   |
-| 2     | Encrypted upload & storage (FR-04/05/11 hash) | ✅ Complete | `files` table, `crypto.service`, `storage.service`, `POST /api/files`     |
-| 3     | File management & integrity verify (FR-06/11) | ✅ Complete | `access.service`, `fileContent.service`, list/get/download/verify/delete  |
-| 4     | User-to-user sharing & preview (FR-07/08/10)  | ✅ Complete | `file_shares` table, share CRUD, inline preview with sandbox CSP          |
-| 5     | Expiring share links (FR-09/10)               | ✅ Complete | `share_links` table, owner/public link endpoints, public-link limiter     |
-| 6     | Audit read APIs & admin hooks (FR-12/13)      | ✅ Complete | `/api/audit-logs`, `/api/admin/audit-logs`, admin action hooks            |
-| 7     | Hardening & final verification                | ⬜ Pending  | Security review, HTTPS production check, final test/format verification   |
+| Phase | Scope                                         | Status      | Notes                                                                      |
+| ----- | --------------------------------------------- | ----------- | -------------------------------------------------------------------------- |
+| T     | Tooling (`node:test`, Supertest, root Oxfmt)  | ✅ Complete | `app.js` / `index.js` split, `tests/setup.js` dummy env preload            |
+| 0     | Security baseline                             | ✅ Complete | `config/env.js`, `helmet`, rate limiters, `errorHandler`, Better Auth cfg  |
+| 1     | Audit logging foundation (FR-12)              | ✅ Complete | `audit_logs` table, `logEvent`, Better Auth audit hooks                    |
+| 2     | Encrypted upload & storage (FR-04/05/11 hash) | ✅ Complete | `files` table, `crypto.service`, `storage.service`, `POST /api/files`      |
+| 3     | File management & integrity verify (FR-06/11) | ✅ Complete | `access.service`, `fileContent.service`, list/get/download/verify/delete   |
+| 4     | User-to-user sharing & preview (FR-07/08/10)  | ✅ Complete | `file_shares` table, share CRUD, inline preview with sandbox CSP           |
+| 5     | Expiring share links (FR-09/10)               | ✅ Complete | `share_links` table, owner/public link endpoints, public-link limiter      |
+| 6     | Audit read APIs & admin hooks (FR-12/13)      | ✅ Complete | `/api/audit-logs`, `/api/admin/audit-logs`, admin action hooks             |
+| 7     | Hardening & final verification                | ✅ Complete | HTTPS `SUPABASE_URL`, `TRUST_PROXY`, ban checks, upload bounds, `no-store` |
 
 ---
 
@@ -44,7 +44,7 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 
 - [x] **§5.1 Authentication** — Scrypt password hashing, DB-backed HttpOnly cookie sessions, `authenticate` middleware.
 - [x] **§5.2 Authorization** — `authenticateAdmin` and owner + active-share checks in `access.service.js` (`404` + `ACCESS_DENIED` audit) complete (Phases 3–4).
-- [x] **§5.3 Data Encryption at Rest** — AES-256-GCM envelope encryption (`crypto.service.js`); keys/IVs/tags never exposed in responses. (HTTPS deployment check in Phase 7.)
+- [x] **§5.3 Data Encryption at Rest** — AES-256-GCM envelope encryption (`crypto.service.js`); keys/IVs/tags never exposed in responses; production `https://` enforced for `BETTER_AUTH_URL`, `CLIENT_URL`, and `SUPABASE_URL` (Phase 7).
 - [x] **§5.4 File Integrity** — Plaintext SHA-256 stored on upload + GCM auth tags; download verification and on-demand `POST /api/files/:id/verify` with `INTEGRITY_FAILURE` auditing complete (Phase 3).
 - [x] **§5.5 Input & File Validation** — 10 MB / 1-file upload cap, filename sanitization, 13 MIME types / 14 extensions, magic-byte & UTF-8 checks, `100kb` JSON limit.
 - [x] **§5.6 Additional Protections** — `helmet`, auth/API/upload/public-link limiters, Better Auth `rateLimit` + `forwardTrustedClientIp`, central `errorHandler`, preview sandbox CSP, and `audit_logs` complete (Phases 0–5).
@@ -125,10 +125,11 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 - [x] Admin audit hooks for `ADMIN_ROLE_CHANGE` (`/admin/set-role`) and `ADMIN_BAN_USER` (`/admin/ban-user`, `/admin/unban-user`)
 - [x] Automated backend tests (`authAuditHooks.test.js`, `auditLogs.test.js`)
 
-### Phase 7: Hardening and Final Verification ⬜ Pending
+### Phase 7: Hardening and Final Verification ✅ Complete
 
-- [ ] Walk through `docs/REQUIREMENTS.md` §4 security checklist
-- [ ] Audit error responses for leaked details and verify `getFileAccess` coverage on all file routes
-- [ ] Verify production HTTPS settings (`BETTER_AUTH_URL`, `CLIENT_URL`, `trust proxy` if needed)
-- [ ] Document known limitations for the final report
-- [ ] Run `npm test` and root `npm run format:check` plus full manual verification checklist
+- [x] Walked through `docs/REQUIREMENTS.md` §4 security checklist
+- [x] Audited error responses for leaked details and verified `getAuthorizedFile` / owner-only coverage on all file, share, and link routes
+- [x] Hardened production HTTPS & proxy config (`SUPABASE_URL`, `BETTER_AUTH_URL`, `CLIENT_URL` require `https://` when `NODE_ENV=production`; numeric-only `TRUST_PROXY` hop count defaults to `0`)
+- [x] Added active-ban rejection (`403`) in `authMiddleware.js`, Multer non-file field limits in `upload.js`, and central `/api` `Cache-Control: no-store`
+- [x] Documented known limitations and Better Auth 8–128 char password bounds in docs
+- [x] Added/updated tests (`env`, `authMiddleware`, `app`, `filesUpload`, `securityHardening`) and verified `npm test` + `oxfmt --check`

@@ -15,7 +15,7 @@ Phased backend roadmap derived from [REQUIREMENTS.md](./REQUIREMENTS.md) and [AR
 | User sharing, permissions, inline preview, revocation (FR-07/08/10)         | ✅ Implemented (Phase 4)                  |
 | Expiring share links & public rate-limited endpoints (FR-09/10)             | ✅ Implemented (Phase 5)                  |
 | Audit log read APIs & admin action audit hooks (FR-12/13)                   | ✅ Implemented (Phase 6)                  |
-| Hardening, HTTPS deployment config & final verification                     | ⬜ Pending (Phase 7)                      |
+| Hardening, HTTPS deployment config & final verification                     | ✅ Implemented (Phase 7)                  |
 
 ## Phase Dependencies
 
@@ -27,7 +27,7 @@ Phase T (tooling: formatting + test harness)  ✅ done
                  └─> Phase 3 (file management + integrity verify)  ✅ done
                         ├─> Phase 4 (user sharing + preview)  ✅ done ─> Phase 5 (expiring share links)  ✅ done
                         └─> Phase 6 (audit read APIs + admin audit hooks)  ✅ done
-                                                    └─> Phase 7 (hardening + final verification)
+                                                    └─> Phase 7 (hardening + final verification)  ✅ done
 ```
 
 ---
@@ -119,12 +119,13 @@ Phase T (tooling: formatting + test harness)  ✅ done
 
 ---
 
-## Phase 7: Hardening and Final Verification
+## Phase 7: Hardening and Final Verification ✅ Complete
 
 **Depends on:** all previous phases.
 
-- Walk through `docs/REQUIREMENTS.md` §4 point by point and confirm every security control is enforced.
-- Audit all error responses for leaked details and confirm every file/share/link route calls `getFileAccess` or enforces owner-only access.
-- Verify production HTTPS configuration (`BETTER_AUTH_URL`, `CLIENT_URL`, `NODE_ENV=production`, `trust proxy` if behind a proxy).
-- Document known limitations (env KEK without KMS, non-DRM view permission, unrecoverable files if `FILE_ENCRYPTION_KEY` is lost, 10 MB in-memory upload cap).
-- Run `npm test` in `backend/` and `npm run format:check` at repo root, plus manual end-to-end checks.
+- Audited all routes against `docs/REQUIREMENTS.md` §4 (`authenticate`/`authenticateAdmin`, UUID validation, `accessService` / owner-only checks, uniform `404` + `ACCESS_DENIED`, isolated `storage.service.js`, no direct `process.env` reads outside `config/env.js` and `drizzle.config.js`).
+- Hardened `config/env.js` to require `https://` for `SUPABASE_URL` (alongside `BETTER_AUTH_URL` and `CLIENT_URL`) when `NODE_ENV=production` and added numeric-only `TRUST_PROXY` hop count (`0` default) wired into `app.js` when `> 0`.
+- Added active-ban defense-in-depth checks (`403 { error: "Account is banned" }`) in `middleware/authMiddleware.js`, Multer non-file field bounds (`fields: 5`, `fieldSize: 1024`, `parts: 6`) in `middleware/upload.js`, and central `Cache-Control: no-store` on `/api` in `app.js`.
+- Cleaned up stale comments in `app.js` and `db/schema.js` (comments only; no migration).
+- Documented known limitations and Better Auth's 8–128 char password bounds across `REQUIREMENTS.md`, `ARCHITECTURE.md`, and both copies of `API_SPECIFICATION.md`.
+- Tests: expanded `env.test.js`, `authMiddleware.test.js`, `app.test.js`, `filesUpload.test.js`, and added `securityHardening.test.js`.

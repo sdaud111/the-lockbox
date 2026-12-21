@@ -25,7 +25,8 @@ All requests target `${VITE_API_URL}` (`http://localhost:3000` in local developm
 
 - Authentication uses **HttpOnly session cookies** managed by Better Auth.
 - `cors` allows only `CLIENT_URL` with `credentials: true` and `exposedHeaders: ["Content-Disposition"]`, so frontend requests must send credentials (`withCredentials: true`, already set on `api` and `authClient`).
-- In production (`NODE_ENV=production`), `BETTER_AUTH_URL` and `CLIENT_URL` must use `https://` so cookies are marked `Secure`.
+- In production (`NODE_ENV=production`), `BETTER_AUTH_URL`, `CLIENT_URL`, and `SUPABASE_URL` must use `https://` so credentials and session cookies (marked `Secure`) only travel over TLS.
+- All app REST API routes (`/api/*` excluding `/api/auth/*`) send `Cache-Control: no-store` so browsers and proxies never cache private responses.
 
 ### Request Body Limits
 
@@ -44,19 +45,19 @@ Better Auth routes (`/api/auth/*`) return Better Auth's standard JSON error payl
 
 ### HTTP Status Codes
 
-| Status | Meaning                                                                                                                              | Typical Body                                                        |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| `200`  | Request succeeded                                                                                                                    | Endpoint payload or binary stream                                   |
-| `201`  | Resource created                                                                                                                     | Created resource JSON                                               |
-| `204`  | Request succeeded with no body                                                                                                       | Empty                                                               |
-| `400`  | Invalid input, malformed JSON, missing/invalid file upload, unsupported type, MIME mismatch, invalid UTF-8                           | `{ "error": "..." }`                                                |
-| `401`  | Missing or expired session                                                                                                           | `{ "error": "Unauthorized" }`                                       |
-| `403`  | Authenticated user lacks admin privilege (admin endpoints only)                                                                      | `{ "error": "You are not an admin" }`                               |
-| `404`  | Unmatched route, or missing/unauthorized file, share, or link (returns `404` instead of `403` to avoid revealing resource existence) | `{ "error": "Not found" }`                                          |
-| `413`  | Uploaded file exceeds 10 MB                                                                                                          | `{ "error": "File exceeds the 10 MB size limit" }`                  |
-| `415`  | File MIME type is not supported for inline preview                                                                                   | `{ "error": "Preview is not supported for this file type" }`        |
-| `429`  | Rate limit exceeded                                                                                                                  | `{ "error": "Too many requests, please try again later." }`         |
-| `500`  | Unexpected server error or file integrity check failure                                                                              | `{ "error": "Internal server error" }` (or generic integrity error) |
+| Status | Meaning                                                                                                                              | Typical Body                                                               |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `200`  | Request succeeded                                                                                                                    | Endpoint payload or binary stream                                          |
+| `201`  | Resource created                                                                                                                     | Created resource JSON                                                      |
+| `204`  | Request succeeded with no body                                                                                                       | Empty                                                                      |
+| `400`  | Invalid input, malformed JSON, missing/invalid file upload, unsupported type, MIME mismatch, invalid UTF-8                           | `{ "error": "..." }`                                                       |
+| `401`  | Missing or expired session                                                                                                           | `{ "error": "Unauthorized" }`                                              |
+| `403`  | Authenticated user lacks admin privilege (admin endpoints) or account is actively banned (authenticated endpoints)                   | `{ "error": "You are not an admin" }` / `{ "error": "Account is banned" }` |
+| `404`  | Unmatched route, or missing/unauthorized file, share, or link (returns `404` instead of `403` to avoid revealing resource existence) | `{ "error": "Not found" }`                                                 |
+| `413`  | Uploaded file exceeds 10 MB                                                                                                          | `{ "error": "File exceeds the 10 MB size limit" }`                         |
+| `415`  | File MIME type is not supported for inline preview                                                                                   | `{ "error": "Preview is not supported for this file type" }`               |
+| `429`  | Rate limit exceeded                                                                                                                  | `{ "error": "Too many requests, please try again later." }`                |
+| `500`  | Unexpected server error or file integrity check failure                                                                              | `{ "error": "Internal server error" }` (or generic integrity error)        |
 
 ### Rate Limits
 

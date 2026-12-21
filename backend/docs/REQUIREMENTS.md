@@ -42,7 +42,7 @@ The backend (`backend/`) is responsible for:
 - **FR-06: File Management** — Provide endpoints to list owned files, inspect metadata, decrypt and download owned files, and delete both storage objects and database rows.
 - **FR-07: File Sharing** — Allow file owners to share files with other registered users by email while limiting account enumeration and blocking self-sharing.
 - **FR-08: Sharing Permissions** — Enforce `view` (metadata + safe inline preview) and `download` (includes attachment download) permissions on the backend.
-- **FR-09: Expiring Share Links** — Generate high-entropy tokens stored only as SHA-256 hashes, enforce required expiry presets (`1h`, `24h`, `7d`), and serve public rate-limited metadata/download endpoints.
+- **FR-09: Expiring Share Links** — Generate high-entropy tokens stored only as SHA-256 hashes, enforce required expiry presets (`1h`, `24h`, `7d`), and serve public rate-limited metadata, download, and inline preview endpoints.
 - **FR-10: Access Revocation** — Support soft revocation (`revoked_at`) of user shares and share links so access stops immediately while audit history remains intact.
 - **FR-11: File Integrity Verification** — Compute and store plaintext SHA-256 on upload; verify AES-GCM tag and SHA-256 (constant-time `timingSafeEqual`) on download and on-demand via `POST /api/files/:id/verify`.
 - **FR-12: Audit Logging** — Persist append-only records for auth, file, share, link, integrity, access-denied, and admin events without leaking passwords, tokens, keys, or file contents.
@@ -101,3 +101,12 @@ Out of scope:
 - Large-scale enterprise storage management or streaming multi-GB uploads.
 - Distributed infrastructure (in-memory rate limiters are acceptable for a single process).
 - External KMS/HSM key management (master KEK lives in `FILE_ENCRYPTION_KEY`).
+
+### Known Limitations
+
+- **Environment-stored master key:** `FILE_ENCRYPTION_KEY` is stored in the server environment rather than an external KMS or HSM.
+- **Irrecoverable key loss:** Losing or rotating `FILE_ENCRYPTION_KEY` without re-wrapping existing DEKs makes all stored files permanently unrecoverable.
+- **Non-DRM `view` permission:** `"view"` enforces access control by blocking attachment download endpoints, but cannot prevent recipients from saving or screenshotting previewed content in the browser.
+- **In-memory upload buffering:** Uploads are buffered in memory via Multer and capped at 10 MB per file (1 file per request).
+- **Single-process rate limiters:** `express-rate-limit` counters live in process memory and reset on server restart.
+- **Minimal password & verification policy:** No email verification flow or custom password complexity rules beyond Better Auth's built-in 8–128 character bounds.
