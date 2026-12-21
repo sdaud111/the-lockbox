@@ -1,4 +1,8 @@
 import "dotenv/config";
+import { X509Certificate } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // Central, validated backend configuration. Import values from here instead
 // of reading process.env elsewhere. Validation runs once at import time and
@@ -11,6 +15,7 @@ const MIN_SECRET_LENGTH = 32;
 const DEFAULT_STORAGE_BUCKET = "secure-files";
 const ENCRYPTION_KEY_BYTES = 32;
 const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+const BACKEND_DIRECTORY = fileURLToPath(new URL("../", import.meta.url));
 
 // Reads an http(s) URL from the environment and returns its origin
 // (scheme + host + port, no trailing slash) — the exact form CORS and
@@ -58,6 +63,25 @@ function readDatabaseUrl(env) {
     );
   }
   return value;
+}
+
+// Loads the optional provider CA relative to the backend directory.
+function readDatabaseCa(env) {
+  const filename = env.DATABASE_CA_FILE?.trim();
+  if (!filename) return undefined;
+
+  try {
+    const certificate = readFileSync(
+      resolve(BACKEND_DIRECTORY, filename),
+      "utf8",
+    );
+    if (new X509Certificate(certificate).ca) return certificate;
+  } catch {
+    // Report the setting without echoing the file path or contents.
+  }
+  throw new Error(
+    "DATABASE_CA_FILE must point to a readable PEM CA certificate",
+  );
 }
 
 function readSecret(env) {
@@ -146,6 +170,7 @@ export function loadEnv(env = process.env) {
     PORT: check(() => readPort(env)),
     TRUST_PROXY: check(() => readTrustProxy(env)),
     DATABASE_URL: check(() => readDatabaseUrl(env)),
+    DATABASE_CA: check(() => readDatabaseCa(env)),
     BETTER_AUTH_SECRET: check(() => readSecret(env)),
     // Backend origin: Better Auth's baseURL (OAuth callbacks, cookies).
     BETTER_AUTH_URL: check(() => readOriginEnv("BETTER_AUTH_URL", env)),

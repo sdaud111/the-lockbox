@@ -5,6 +5,7 @@
 const testEnv = {
   NODE_ENV: "test",
   DATABASE_URL: "postgres://test:test@127.0.0.1:1/lockbox_test",
+  DATABASE_CA_FILE: "",
   BETTER_AUTH_SECRET: "test-secret-that-is-at-least-32-characters-long",
   BETTER_AUTH_URL: "http://api.lockbox.test:3000",
   // Deliberately not localhost:5173, so tests prove origins come from env.

@@ -3,6 +3,7 @@ import { authClient } from "../../lib/auth-client";
 import Auth, { AuthField } from "../components/Auth";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import { useErrorNotice } from "../context/useNotice";
 import { siteContent } from "../config/siteContent";
 
 const DEFAULT_REDIRECT = "/home";
@@ -24,7 +25,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const showError = useErrorNotice();
 
   const { user } = useAuth();
   const location = useLocation();
@@ -39,6 +40,7 @@ export default function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
 
     try {
@@ -48,8 +50,14 @@ export default function Login() {
         rememberMe: true,
       });
       if (error) {
-        setError(error.message || siteContent.auth.login.error);
+        showError(
+          error.code === "INVALID_EMAIL_OR_PASSWORD" || error.status === 401
+            ? siteContent.auth.login.credentials
+            : siteContent.auth.login.error,
+        );
       }
+    } catch {
+      showError(siteContent.auth.login.error);
     } finally {
       setLoading(false);
     }
@@ -60,7 +68,6 @@ export default function Login() {
       title={siteContent.auth.login.heading}
       onSubmit={handleSubmit}
       loading={loading}
-      error={error}
     >
       <AuthField
         id="email"

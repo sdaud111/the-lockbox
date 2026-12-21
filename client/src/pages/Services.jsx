@@ -1,11 +1,9 @@
 import { siteContent } from "../config/siteContent";
 import { PiFilmStripDuotone } from "react-icons/pi";
-import BinaryBackground from "../components/BinaryBackground";
 
 const styles = {
   section: "public-section mx-auto max-w-7xl",
   header: "mx-auto mb-8 max-w-2xl text-center sm:mb-10",
-  heading: "type-page-title",
   description: "mt-4 type-section-copy",
   grid: "grid gap-5 sm:grid-cols-2 lg:grid-cols-3",
   card: "feature-card",
@@ -26,7 +24,6 @@ const { services } = siteContent;
 export default function Services() {
   return (
     <div className="relative isolate flex-1 text-foreground">
-      <BinaryBackground spacing={20} radius={200} />
       <div className="relative z-10">
         <ServicesContent />
       </div>
@@ -46,7 +43,10 @@ export function ServicesContent({ embedded = false }) {
       className={styles.section}
     >
       <header className={styles.header}>
-        <PageHeading id="services-heading" className={styles.heading}>
+        <PageHeading
+          id="services-heading"
+          className={embedded ? "type-page-title" : "type-route-title"}
+        >
           {services.heading}
         </PageHeading>
         <p className={styles.description}>{services.description}</p>

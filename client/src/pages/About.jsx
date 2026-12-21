@@ -1,10 +1,8 @@
 import { siteContent } from "../config/siteContent";
-import BinaryBackground from "../components/BinaryBackground";
 
 const styles = {
   section: "public-section mx-auto max-w-7xl",
   header: "mx-auto mb-8 max-w-2xl text-center sm:mb-10",
-  heading: "type-page-title",
   description: "mt-4 type-section-copy",
   grid: "mx-auto grid max-w-3xl gap-5 sm:grid-cols-2 sm:gap-7",
   card: "feature-card group text-center transition-colors hover:border-accent/40",
@@ -27,7 +25,10 @@ export function AboutContent({ embedded = false }) {
       className={styles.section}
     >
       <header className={styles.header}>
-        <Heading id="about-heading" className={styles.heading}>
+        <Heading
+          id="about-heading"
+          className={embedded ? "type-page-title" : "type-route-title"}
+        >
           {siteContent.about.heading}
         </Heading>
         <p className={styles.description}>{siteContent.about.description}</p>
@@ -53,7 +54,6 @@ export function AboutContent({ embedded = false }) {
 export default function About() {
   return (
     <div className="relative isolate flex-1 text-foreground">
-      <BinaryBackground spacing={20} radius={200} />
       <div className="relative z-10">
         <AboutContent />
       </div>

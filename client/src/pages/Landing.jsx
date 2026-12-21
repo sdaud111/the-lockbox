@@ -2,7 +2,6 @@ import HeroHeading, { GreenText } from "../components/text/HeroHeading";
 import Tagline from "../components/Tagline";
 import TypewrittenText from "../components/text/TypewrittenText";
 import Button from "../components/Button";
-import BinaryBackground from "../components/BinaryBackground";
 import VerificationBadge from "../components/VerificationBadge";
 import { navigationItems, siteContent } from "../config/siteContent";
 import { useAuth } from "../context/useAuth";
@@ -30,8 +29,6 @@ export default function Landing() {
 
   return (
     <div className={styles.page}>
-      <BinaryBackground spacing={20} radius={200} />
-
       <div className={styles.content}>
         <section
           id="home"

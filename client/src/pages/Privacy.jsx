@@ -1,7 +1,7 @@
 import { siteContent } from "../config/siteContent";
 const styles = {
   page: "mx-auto w-full max-w-4xl flex-1 px-8 py-16",
-  heading: "mb-6 text-3xl font-bold",
+  heading: "mb-6 type-route-title",
   text: "text-base leading-7 text-muted",
 };
 

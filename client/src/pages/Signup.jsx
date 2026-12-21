@@ -2,6 +2,7 @@ import { useState } from "react";
 import { authClient } from "../../lib/auth-client";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import { useErrorNotice } from "../context/useNotice";
 import Auth, { AuthField } from "../components/Auth";
 import { siteContent } from "../config/siteContent";
 
@@ -11,7 +12,7 @@ export default function Signup() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const showError = useErrorNotice();
 
   const { user } = useAuth();
 
@@ -22,24 +23,21 @@ export default function Signup() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
+    setLoading(true);
 
-    await authClient.signUp.email(
-      {
-        email, // user email address
-        password, // user password -> min 8 characters by default
-        name, // user display name
-      },
-      {
-        onRequest: () => {
-          setLoading(true);
-        },
-        onError: (ctx) => {
-          setLoading(false);
-          // display the error message
-          setError(ctx.error.message);
-        },
-      },
-    );
+    try {
+      const { error } = await authClient.signUp.email({
+        email,
+        password,
+        name,
+      });
+      if (error) showError(siteContent.auth.signup.error);
+    } catch {
+      showError(siteContent.auth.signup.error);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -48,7 +46,6 @@ export default function Signup() {
       submitLabel={siteContent.auth.signup.submitLabel}
       onSubmit={handleSubmit}
       loading={loading}
-      error={error}
       wide
     >
       <AuthField

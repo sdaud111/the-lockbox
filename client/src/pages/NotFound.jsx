@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 const styles = {
   page: "flex flex-1 flex-col items-center justify-center gap-6 px-8 py-16 text-center",
-  heading: "text-4xl font-bold",
+  heading: "type-route-title",
   text: "text-base text-muted",
   link: "rounded-lg bg-brand px-6 py-3 text-foreground hover:bg-brand/90",
 };

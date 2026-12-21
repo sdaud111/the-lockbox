@@ -2,7 +2,7 @@
 
 ## Context
 
-This document describes the frontend architecture (`client/`) for **The Lockbox**, aligned with [REQUIREMENTS.md](./REQUIREMENTS.md) and [API_SPECIFICATION.md](./API_SPECIFICATION.md). Tooling (Phase T) and auth/redirect/env fixes (Phase 0) are complete. The protected workspace has a local transfer preview and a read-only profile. Live transfers, file management, profile editing, activity, and admin features remain planned.
+This document describes the frontend architecture (`client/`) for **The Lockbox**, aligned with [REQUIREMENTS.md](./REQUIREMENTS.md) and [API_SPECIFICATION.md](./API_SPECIFICATION.md). Tooling (Phase T) and auth/redirect/env fixes (Phase 0) are complete. The workspace connects live transfers, file access management, profile editing, activity, and administration to the backend APIs.
 
 ---
 
@@ -16,13 +16,13 @@ This document describes the frontend architecture (`client/`) for **The Lockbox*
 | Route guards (UX only)                        | **Implemented** | `src/routes/ProtectedRoute.jsx`, `src/routes/AdminRoute.jsx`                                        |
 | Marketing / informational pages & layout      | **Implemented** | `MainLayout.jsx`, `Landing`, `About`, `Services`, `Contact`, `Faqs`, `Privacy`, `Terms`, `NotFound` |
 | Light and dark appearance                     | **Implemented** | `src/pages/Settings.jsx`, `src/utils/theme.js`, `src/config/siteTheme.css`                          |
-| Env validation & API clients                  | **Implemented** | `lib/env.js`, `lib/auth-client.js`, `lib/axios.js` (`api` currently unused)                         |
+| Env validation & API clients                  | **Implemented** | `lib/env.js`, `lib/auth-client.js`, `lib/axios.js`                                                  |
 | Tooling & automated tests                     | **Implemented** | `vitest.config.js`, `src/test/setup.js`, colocated `*.test.jsx` / `*.test.js`                       |
-| File upload UI (FR-04)                        | **Preview**     | `Home.jsx` and `FileUploadPicker.jsx` prepare a local transfer preview. API integration is pending. |
-| File dashboard & integrity verify (FR-06/11)  | **Pending**     | Phase 3                                                                                             |
-| Share dialog & Shared with me (FR-07/08/10)   | **Pending**     | Phase 4                                                                                             |
-| Share link UI & `/s/:token` page (FR-09/10)   | **Pending**     | Phase 5                                                                                             |
-| Profile, Activity & Admin pages (FR-03/12/13) | **Partial**     | `Profile.jsx` displays account details. Profile editing, activity, and full admin UI are pending.   |
+| File upload UI (FR-04)                        | **Integrated**  | Home.jsx submits one file with multipart form data and shows the result in a dialog.                |
+| File dashboard & integrity verify (FR-06/11)  | **Integrated**  | AllFiles.jsx lists uploaded and received files. Owned rows offer six icon actions.                  |
+| Sharing (FR-07/08/10)                         | **Integrated**  | FileAccess.jsx manages permissions. Shared with me shows the recipient's permitted actions.         |
+| Expiring links & public share page (FR-09/10) | **Integrated**  | FileAccess.jsx issues links and SharedLink.jsx handles public access.                               |
+| Profile, Activity & Admin (FR-03/12/13)       | **Integrated**  | Profile.jsx uses Better Auth. Activity.jsx and Admin.jsx use the audit APIs.                        |
 
 ---
 
@@ -80,19 +80,20 @@ client/
 
 ## 4. Route Map
 
-| Path                                                             | Guard            | Component       | Status                            |
-| ---------------------------------------------------------------- | ---------------- | --------------- | --------------------------------- |
-| `/`                                                              | Public           | `Landing`       | Implemented                       |
-| `/login`                                                         | Public           | `Login`         | Implemented                       |
-| `/signup`                                                        | Public           | `Signup`        | Implemented                       |
-| `/settings`                                                      | Public           | `Settings`      | Light and dark appearance         |
-| `/services`, `/about`, `/contact`, `/faqs`, `/privacy`, `/terms` | Public           | Marketing pages | Implemented                       |
-| `/home`                                                          | `ProtectedRoute` | `Home`          | Upload and local transfer preview |
-| `/admin`                                                         | `AdminRoute`     | `Admin`         | Placeholder (Phase 6)             |
-| `/profile`                                                       | `ProtectedRoute` | `Profile`       | Read-only account details         |
-| `/activity`                                                      | `ProtectedRoute` | `Activity`      | Planned (Phase 6)                 |
-| `/s/:token`                                                      | Public           | `SharedLink`    | Planned (Phase 5)                 |
-| `*`                                                              | Public           | `NotFound`      | Implemented                       |
+| Path                                                             | Guard            | Component       | Status                                          |
+| ---------------------------------------------------------------- | ---------------- | --------------- | ----------------------------------------------- |
+| `/`                                                              | Public           | `Landing`       | Implemented                                     |
+| `/login`                                                         | Public           | `Login`         | Implemented                                     |
+| `/signup`                                                        | Public           | `Signup`        | Implemented                                     |
+| `/settings`                                                      | Public           | `Settings`      | Light and dark appearance                       |
+| `/services`, `/about`, `/contact`, `/faqs`, `/privacy`, `/terms` | Public           | Marketing pages | Implemented                                     |
+| `/home`                                                          | `ProtectedRoute` | `Home`          | Upload and file workspace                       |
+| `/files`                                                         | `ProtectedRoute` | `AllFiles`      | My files and active incoming shares             |
+| `/admin`                                                         | `AdminRoute`     | `Admin`         | User management and system activity             |
+| `/profile`                                                       | `ProtectedRoute` | `Profile`       | Account details and editing                     |
+| `/activity`                                                      | `ProtectedRoute` | `Activity`      | Personal activity                               |
+| `/share/:token`, `/s/:token`                                     | Public           | `SharedLink`    | Share metadata, preview, and permitted download |
+| `*`                                                              | Public           | `NotFound`      | Implemented                                     |
 
 The landing page reuses the Services, About, Contact, and FAQs sections from
 their standalone routes. Landing sections size to their content, with a shared
@@ -100,21 +101,27 @@ responsive gap between sections. The contact form opens a draft in the
 visitor's mail app using the site contact address or the optional public
 `VITE_CONTACT_EMAIL` override.
 
-The shared header uses session state to show either workspace or public links.
+The shared header reserves space for navigation during the first session check.
+It keeps the public menu visible during login and shows workspace links once the
+session is confirmed. Settings stays in the same position across those states.
+The layout displays breadcrumbs using labels from `siteContent.js`.
 Settings and the public pages use the same layout and session as the workspace.
 Settings has one appearance toggle and shows Sign out under Account for signed-in users.
-The footer keeps public links available in both states. Upload uses two
-viewport-sized panels on desktop and stacks them on narrow screens.
+The footer keeps public links available in both states. Upload groups the compact
+file picker and access settings in one form. Activity uses plain-language labels,
+displays weekdays with timestamps, and loads 10 records per page.
 
 ---
 
 ## 5. Auth & Data-Fetching Architecture
 
 - **Auth & session:** Use `authClient` (`lib/auth-client.js`) for all `/api/auth/*` calls (sign-up, sign-in, Google OAuth, sign-out, `updateUser`, `changePassword`, and `admin.*`). Consume session state in components via `useAuth()` (`src/context/useAuth.js`).
-- **App REST API:** Use `api` (`lib/axios.js`) for all `/api/*` resource calls (files, shares, links, audit logs). It attaches cookies via `withCredentials: true`.
+- **App REST API:** Use `api` (`lib/axios.js`) for all `/api/*` resource calls (files, shares, links, audit logs). It attaches cookies via `withCredentials: true`. The public share page uses requests without credentials.
 - **Multipart uploads:** Pass a `FormData` object with field name `"file"` directly to `api.post("/files", formData)`; let the browser/Axios set the multipart boundary header.
 - **Binary downloads:** Pass `{ responseType: "blob" }` to `api.get(...)`, trigger download via an object URL, and call `URL.revokeObjectURL(url)` afterward.
-- **Error handling:** For `api`, read `err.response?.data?.error` with a generic fallback. For `authClient`, inspect `{ error }` (`error.message`). Handle `401` (redirect to `/login`), `404` (missing or revoked access), `413` (10 MB cap), and `429` (cooldown message).
+- **Error handling:** Request failures use dismissible notifications with friendly messages. Failed reads retain their retry buttons. The route boundary can recover a failed page within the shared layout. Handle `401` (redirect to `/login`), `404` (missing or revoked access), `413` (10 MB cap), and `429` (cooldown message).
+- **Action confirmations:** Copy, integrity checks, access grants, and account edits use popups that leave rows and forms at their current height.
+- **Loading feedback:** Request buttons keep their labels and show a spinner until the action settles. Initial reads use section loaders. Pagination keeps the previous rows visible while the selected page button loads.
 
 ---
 
@@ -123,19 +130,23 @@ viewport-sized panels on desktop and stacks them on narrow screens.
 - Tailwind CSS v4 loaded via `@tailwindcss/vite` (no `tailwind.config.js`).
 - Class-based dark mode via `@custom-variant dark (&:where(.dark, .dark *));` in `src/index.css`.
 - Edit page copy and UI labels in `src/config/siteContent.js`. Page components use those values in their layouts.
-- Edit both palettes and shared typography in `src/config/siteTheme.css`. Components use semantic color tokens and the binary background reads the accent color from the active palette.
+- Edit both palettes and shared typography in `src/config/siteTheme.css`. `MainLayout` shares one interactive binary canvas across public and protected pages. The canvas reads the accent color from the active palette.
+- Standalone page headings use the shared `type-route-title` typography. The landing hero and its embedded sections have their own heading styles.
 - The navbar gear links to `/settings`. An explicit Light or Dark choice updates the root palette and is saved in `localStorage.theme`. On load, the app reads that preference or uses the system color scheme.
 - Reusable Tailwind class strings are commonly grouped in a local `styles` object inside each component file.
 - Login and Sign up share `src/components/Auth.jsx` for the binary background, account panel, and form styling. The landing CTAs, navbar account links, and auth submit buttons share the transitions in `src/components/Button.jsx`.
 
 ---
 
-## 7. Planned UI Modules by Phase
+## 7. Workspace API Flows
 
-- **Phase 2** — Connect the upload form in `Home.jsx` to the API, show backend errors, and display the returned SHA-256 digest. The file picker and transfer preview keep draft data in page state.
-- **Phase 3:** Owned files table/list on `Home.jsx` (name, size, MIME, upload date, SHA-256, download button, verify-integrity button with status feedback, delete button with confirmation).
-- **Phase 4:** Share modal/dialog per file (recipient email, `view`/`download` permission, optional expiry, current shares list with edit/revoke) and "Shared with me" section with safe preview UX.
-- **Phase 5:** Expiring link section inside the share dialog (`1h`/`24h`/`7d` presets, one-time URL display + copy, revoke) and public `/s/:token` page outside `ProtectedRoute`.
-- **Phase 6** — Add profile editing, the `Activity` page for paginated audit logs, and the `Admin` tables for user management and audit logs.
+- The upload form first posts multipart file data. It uses the returned file ID to apply the requested share or link. If that second request fails, the uploaded file stays in the owned list and the owner can check access settings there.
+- `FileWorkspace.jsx` lists owned files on Upload and All Files. Owned rows show the upload date and offer preview, download, access, hash copy, verification, and deletion. Deletion requires confirmation in a themed dialog.
+- Manage access opens a centered dialog for the selected file. Owners grant access to a registered account by email, choose view or download access, and set or clear an expiry. Existing recipient access can be edited or revoked. API feedback appears within the dialog.
+- The Shared with me section on All Files loads active incoming shares from `GET /api/files/shared-with-me`. Rows show the sender, share date, permission, and any expiry. Recipients can preview supported files or download files where the owner allowed it. A `404` during an action refreshes the shared list. The backend authorizes each request.
+- `FileUploadPicker.jsx` uses the same icon controls to preview, replace, and remove the selected file. Image and text previews open in a dialog and read the local file.
+- `FileAccess.jsx` manages recipient and link access. The full link is kept only in component state when created. Existing links show the server's access count.
+- `SharedLink.jsx` accepts the API-issued `/share/:token` URL and the roadmap's `/s/:token` URL. Client previews use native image and escaped text rendering. A document renderer remains pending for PDF and Office formats.
+- `Profile.jsx` uses Better Auth to edit the name and change credential passwords. `Activity.jsx` and `Admin.jsx` paginate the documented audit API responses.
 
 See [API_SPECIFICATION.md](./API_SPECIFICATION.md) for all backend endpoints, payloads, errors, and rate limits.

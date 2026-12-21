@@ -175,6 +175,7 @@ share_links (implemented — migration 0006)
 ### Production HTTPS Notes
 
 - When `NODE_ENV=production`, `config/env.js` requires `https://` for `BETTER_AUTH_URL`, `CLIENT_URL`, and `SUPABASE_URL`, and Better Auth marks session cookies `Secure` when `BETTER_AUTH_URL` uses `https://` or `NODE_ENV=production`.
+- Set `DATABASE_CA_FILE` to a provider-issued PEM CA when PostgreSQL uses a private certificate authority. The backend uses it for the database connection and verifies the server certificate and hostname.
 - When deploying behind a TLS-terminating reverse proxy, set `TRUST_PROXY=1` (or the exact numeric proxy hop count; default `0`) so `req.ip` reflects the client address for rate limiters, `forwardTrustedClientIp`, and `audit_logs`. Boolean `true` is rejected by `config/env.js` to prevent `X-Forwarded-For` spoofing.
 
 See [API_SPECIFICATION.md](./API_SPECIFICATION.md) for full request/response contracts and rate limits.

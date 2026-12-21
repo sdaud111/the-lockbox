@@ -1,48 +1,84 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
 import {
-  PiCaretRightBold,
   PiCheckCircleDuotone,
+  PiInfoDuotone,
   PiPaperPlaneTiltDuotone,
 } from "react-icons/pi";
-import BinaryBackground from "../components/BinaryBackground";
+import api from "../../lib/axios";
 import Button from "../components/Button";
+import { LinkReceipt } from "../components/FileAccess";
 import FileUploadPicker from "../components/FileUploadPicker";
-import { navigationItems, siteContent } from "../config/siteContent";
+import FileWorkspace from "../components/FileWorkspace";
+import { siteContent } from "../config/siteContent";
+import { useErrorNotice } from "../context/useNotice";
+import { useApiError } from "../hooks/useApi";
+import { formatFileSize, shareExpiry } from "../utils/transfers";
 
-const {
-  breadcrumbLabel,
-  uploadLabel,
-  description,
-  details,
-  preview: previewCopy,
-} = siteContent.workspace;
-const numberFormat = new Intl.NumberFormat(undefined, {
-  maximumFractionDigits: 1,
-});
+const { uploadLabel, description, details, transfer } = siteContent.workspace;
 const labelStyle = "mb-1.5 block text-sm font-semibold";
 const maxFilenameLength = 255;
 
-// Formats the selected file size using the same units as the upload limit.
-function formatFileSize(bytes) {
-  const kilobyte = 1024;
-  const megabyte = kilobyte * kilobyte;
-  if (bytes >= megabyte) return `${numberFormat.format(bytes / megabyte)} MB`;
-  if (bytes >= kilobyte) return `${numberFormat.format(bytes / kilobyte)} KB`;
-  return `${numberFormat.format(bytes)} B`;
+// Opens the upload result in a centered dialog, including any one-time share link.
+function UploadResult({ result, onDismiss }) {
+  const dialog = useRef(null);
+  const Icon = result.error ? PiInfoDuotone : PiCheckCircleDuotone;
+
+  useEffect(() => {
+    if (!dialog.current.open) dialog.current.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      onClose={onDismiss}
+      aria-labelledby="upload-result-heading"
+      aria-describedby="upload-result-message"
+      className="workspace-dialog h-fit max-w-lg"
+    >
+      <div className="grid gap-3">
+        <span className="grid size-11 place-items-center rounded-xl bg-accent/10 text-accent">
+          <Icon aria-hidden="true" className="size-7" />
+        </span>
+        <h2 id="upload-result-heading" className="type-card-title">
+          {result.name ? transfer.uploaded : transfer.failed}
+        </h2>
+        <div id="upload-result-message" className="grid gap-2">
+          {result.name && (
+            <p className="font-medium wrap-anywhere">{result.name}</p>
+          )}
+          {result.message && (
+            <p className="text-sm text-muted">{result.message}</p>
+          )}
+          {result.error && (
+            <p className="text-sm leading-relaxed text-muted">{result.error}</p>
+          )}
+        </div>
+        {result.url && <LinkReceipt url={result.url} withinDialog />}
+        <div className="mt-2 flex justify-end">
+          <Button compact pill onClick={() => dialog.current.close()}>
+            {transfer.done}
+          </Button>
+        </div>
+      </div>
+    </dialog>
+  );
 }
 
-// Renders the protected upload form and previews its configured transfer locally.
+// Uploads files and applies the requested access settings.
 export default function Home() {
   const [file, setFile] = useState(null);
   const [filename, setFilename] = useState("");
   const [filenameError, setFilenameError] = useState(false);
   const [access, setAccess] = useState("private");
-  const [preview, setPreview] = useState(null);
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState(null);
+  const [uploadVersion, setUploadVersion] = useState(0);
+  const describeError = useApiError(false, false);
+  const showError = useErrorNotice();
   const extension = file ? file.name.slice(file.name.lastIndexOf(".")) : "";
   const isShared = access !== "private";
 
-  // Resets the draft name and preview for a new file or a cleared selection.
+  // Resets the draft name for a new file or a cleared selection.
   function handleFileChange(selected) {
     setFile(selected);
     const originalName = selected?.name ?? "";
@@ -55,13 +91,12 @@ export default function Home() {
       ),
     );
     setFilenameError(false);
-    setPreview(null);
   }
 
-  // Builds a summary from the currently visible transfer settings.
-  function handlePreview(event) {
+  // Uploads the renamed file once before attempting any separate share request.
+  async function upload(event) {
     event.preventDefault();
-    if (!file) return;
+    if (!file || pending) return;
 
     const basename = filename.trim();
     if (
@@ -74,76 +109,81 @@ export default function Home() {
       )
     ) {
       setFilenameError(true);
+      showError(details.filenameError);
       event.currentTarget.elements.filename.focus();
       return;
     }
 
     const fields = event.currentTarget.elements;
-    const selectedOptions = [
-      [details.filename, basename + extension],
-      [details.encryption, fields.encryption.selectedOptions[0].text],
-      [details.access, fields.access.selectedOptions[0].text],
-    ];
-    if (access === "person")
-      selectedOptions.push([details.recipient, fields.recipient.value]);
-    if (isShared) {
-      selectedOptions.push(
-        [details.permissions, fields.permission.selectedOptions[0].text],
-        [details.expiry, fields.expiry.selectedOptions[0].text],
-      );
+    const email = fields.recipient?.value.trim();
+    const permission = fields.permission?.value;
+    const expiry = fields.expiry?.value;
+    const formData = new FormData();
+    formData.append("file", file, basename + extension);
+    setPending(true);
+    let uploaded;
+
+    try {
+      const { data } = await api.post("/files", formData);
+      uploaded = data.file;
+      const confirmation = { name: uploaded.originalName };
+      const path = `/files/${uploaded.id}`;
+      if (access === "person") {
+        const { data: share } = await api.post(`${path}/shares`, {
+          email,
+          permission,
+          expiresAt: shareExpiry(expiry),
+        });
+        confirmation.message = share.message;
+      } else if (access === "link") {
+        const { data: link } = await api.post(`${path}/links`, {
+          permission,
+          expiresIn: expiry,
+        });
+        confirmation.url = link.shareUrl;
+      }
+      setResult(confirmation);
+    } catch (failure) {
+      setResult({
+        name: uploaded?.originalName,
+        message: uploaded ? transfer.shareError : null,
+        error: describeError(failure, siteContent.apiErrors.action),
+      });
+    } finally {
+      if (uploaded) {
+        handleFileChange(null);
+        setAccess("private");
+        setUploadVersion((version) => version + 1);
+      }
+      setPending(false);
     }
-    setPreview(selectedOptions);
   }
 
   return (
     <section
       aria-labelledby="upload-heading"
-      className="relative isolate mx-auto w-[90%] py-7 sm:py-9"
+      className="relative isolate mx-auto w-[90%] py-8"
     >
-      <BinaryBackground />
-      <nav aria-label={breadcrumbLabel} className="relative mb-3">
-        <ol className="flex flex-wrap items-center gap-2 text-sm text-muted">
-          <li>
-            <Link
-              to={siteContent.homeHref}
-              className="rounded-sm hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              {navigationItems[0].label}
-            </Link>
-          </li>
-          <li
-            aria-current="page"
-            className="flex items-center gap-2 font-semibold text-foreground"
-          >
-            <PiCaretRightBold
-              aria-hidden="true"
-              className="size-3 text-subtle"
-            />
-            {uploadLabel}
-          </li>
-        </ol>
-      </nav>
       <header className="relative mb-6">
-        <h1 id="upload-heading" className="type-panel-title">
+        <h1 id="upload-heading" className="type-route-title">
           {uploadLabel}
         </h1>
         <p className="type-section-copy mt-2">{description}</p>
       </header>
 
-      <form
-        className="relative grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-8"
-        onChange={() => setPreview(null)}
-        onSubmit={handlePreview}
-      >
-        <FileUploadPicker file={file} onFileChange={handleFileChange} />
-
+      <form className="relative" onSubmit={upload}>
         <section
-          className="workspace-panel h-screen min-h-96 overflow-y-auto"
+          className="workspace-panel"
           aria-labelledby="file-details-heading"
         >
           <h2 id="file-details-heading" className="type-card-title">
             {details.heading}
           </h2>
+          <FileUploadPicker
+            file={file}
+            onFileChange={handleFileChange}
+            disabled={pending}
+          />
           <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 rounded-xl border border-foreground/10 bg-field/60 px-4 py-2.5 text-sm">
             <div className="flex gap-2">
               <dt className="text-muted">{details.size}</dt>
@@ -161,7 +201,10 @@ export default function Home() {
             </div>
           </dl>
 
-          <div className="mt-5 grid gap-4">
+          <fieldset
+            disabled={pending}
+            className="mt-5 grid gap-4 lg:grid-cols-3"
+          >
             <div>
               <label htmlFor="transfer-filename" className={labelStyle}>
                 {details.filename}
@@ -177,13 +220,7 @@ export default function Home() {
                   disabled={!file}
                   required
                   aria-invalid={filenameError || undefined}
-                  aria-describedby={
-                    file
-                      ? filenameError
-                        ? "filename-extension filename-error"
-                        : "filename-extension"
-                      : undefined
-                  }
+                  aria-describedby={file ? "filename-extension" : undefined}
                   onChange={(event) => {
                     setFilename(event.target.value);
                     setFilenameError(false);
@@ -198,18 +235,9 @@ export default function Home() {
                   </span>
                 )}
               </div>
-              {filenameError && (
-                <p
-                  id="filename-error"
-                  role="alert"
-                  className="mt-2 text-sm text-danger-text"
-                >
-                  {details.filenameError}
-                </p>
-              )}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
               <div>
                 <label htmlFor="transfer-encryption" className={labelStyle}>
                   {details.encryption}
@@ -265,7 +293,7 @@ export default function Home() {
             )}
 
             {isShared && (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
                 <div>
                   <label htmlFor="transfer-permission" className={labelStyle}>
                     {details.permissions}
@@ -305,45 +333,25 @@ export default function Home() {
                 </div>
               </div>
             )}
-          </div>
+          </fieldset>
 
-          <div className="mt-6 flex flex-col items-start gap-2.5">
+          <div className="mt-6">
             <Button
               type="submit"
               pill
               disabled={!file}
+              loading={pending}
               icon={<PiPaperPlaneTiltDuotone />}
             >
-              {previewCopy.action}
+              {transfer.upload}
             </Button>
-            <p className="text-sm text-muted">{previewCopy.description}</p>
-          </div>
-
-          <div aria-live="polite">
-            {preview && (
-              <div className="mt-5 rounded-xl border border-accent/25 bg-accent/5 px-4 py-4">
-                <h3 className="flex items-center gap-2 font-semibold">
-                  <PiCheckCircleDuotone
-                    aria-hidden="true"
-                    className="text-xl text-accent"
-                  />
-                  {previewCopy.heading}
-                </h3>
-                <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-                  {preview.map(([label, value]) => (
-                    <div key={label} className="min-w-0">
-                      <dt className="text-muted">{label}</dt>
-                      <dd className="mt-0.5 font-semibold wrap-anywhere">
-                        {value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            )}
           </div>
         </section>
       </form>
+      <FileWorkspace uploadVersion={uploadVersion} className="mt-8" />
+      {result && (
+        <UploadResult result={result} onDismiss={() => setResult(null)} />
+      )}
     </section>
   );
 }

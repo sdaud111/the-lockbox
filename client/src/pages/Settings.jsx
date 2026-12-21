@@ -7,7 +7,7 @@ const { settings } = siteContent;
 
 const styles = {
   page: "public-section mx-auto w-full max-w-3xl",
-  heading: "mb-8 type-page-title",
+  heading: "mb-8 type-route-title",
   panel:
     "flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-foreground/10 bg-panel/65 p-6 sm:p-8",
 };

@@ -8,7 +8,7 @@ The frontend (`client/`) is responsible for providing a clear, responsive, and s
 
 - User registration, login, Google OAuth, and logout.
 - Profile management and personal activity history.
-- File upload with size/type feedback and SHA-256 hash display.
+- File upload with size/type feedback and a confirmation dialog.
 - File management (list, download, delete confirmation, integrity verification).
 - User-to-user sharing, permission management, and safe preview UX.
 - Expiring share link creation/revocation and a public share-link page.
@@ -37,14 +37,14 @@ The frontend (`client/`) is responsible for providing a clear, responsive, and s
 - **FR-01: User Registration and Authentication** — Provide `/signup`, `/login`, and Google OAuth sign-in button with clear loading and error states.
 - **FR-02: Session Management** — Track active session via `AuthContext` / `useAuth()`, gate protected routes with `ProtectedRoute`, and support logout via `SignoutButton`.
 - **FR-03: User Profile Management** — Provide a `/profile` page to view/edit display name (`authClient.updateUser`) and change password for email/password accounts (`authClient.changePassword`).
-- **FR-04: File Upload** — Provide an upload form on `/home` using `api.post("/files", formData)` showing validation/size errors (`400`, `413`, `429`) and displaying the returned SHA-256 hash on success.
+- **FR-04: File Upload** — Provide an upload form on `/home` using `api.post("/files", formData)` with validation/size feedback (`400`, `413`, `429`) and a confirmation dialog. The uploaded file’s SHA-256 is available through the copy action in My Files.
 - **FR-05: Secure File Storage** — Never interact with Supabase Storage directly; route all file transfers exclusively through the backend API.
-- **FR-06: File Management** — Replace the `/home` placeholder with a file dashboard displaying file metadata (name, size, date, SHA-256) with download, delete (with confirmation), and verify-integrity actions.
-- **FR-07: File Sharing** — Provide a share dialog per owned file (recipient email, permission, optional expiry) and a "Shared with me" section on `/home`.
+- **FR-06: File Management** — List each owned file by name and upload date, with controls for download, delete confirmation, and integrity verification.
+- **FR-07: File Sharing** — Provide access settings per owned file for recipient email, permission, and optional expiry. All Files at `/files` lists the user's own files and active incoming shares.
 - **FR-08: Sharing Permissions** — Allow owners to configure `view` vs. `download` permissions and show inline preview controls for `view`-permitted files (noting "view-only" is not DRM).
 - **FR-09: Expiring Share Links** — Provide link creation (`1h`, `24h`, `7d` presets), one-time link copy UX, and a public `/s/:token` page outside `ProtectedRoute`.
 - **FR-10: Access Revocation** — Provide revoke buttons for existing user shares and active share links in the share dialog.
-- **FR-11: File Integrity Verification** — Display stored SHA-256 hashes (so users can compare locally), provide a "Verify integrity" button calling `POST /api/files/:id/verify`, and clearly surface verification failures.
+- **FR-11: File Integrity Verification** — Let users copy stored SHA-256 hashes, provide a "Verify integrity" button calling `POST /api/files/:id/verify`, and clearly surface verification failures.
 - **FR-12: Audit Logging** — Provide an `/activity` page displaying the user's own paginated audit events (`GET /api/audit-logs`).
 - **FR-13: Administrative Functionality** — Replace the `/admin` placeholder with a user management table (role changes, ban/unban) and a filterable audit log table (`GET /api/admin/audit-logs`).
 

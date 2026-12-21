@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Signup from "./Signup";
+import Notices from "../components/Notices";
 import ProtectedRoute from "../routes/ProtectedRoute";
 import { useAuth } from "../context/useAuth";
 import { authClient } from "../../lib/auth-client";
@@ -16,13 +17,15 @@ vi.mock("../../lib/auth-client", () => ({
 function tree() {
   return (
     <MemoryRouter initialEntries={["/signup"]}>
-      <Routes>
-        <Route path="/signup" element={<Signup />} />
-        <Route element={<ProtectedRoute />}>
-          <Route path="/home" element={<p>Private home</p>} />
-        </Route>
-        <Route path="*" element={<p>Not found</p>} />
-      </Routes>
+      <Notices>
+        <Routes>
+          <Route path="/signup" element={<Signup />} />
+          <Route element={<ProtectedRoute />}>
+            <Route path="/home" element={<p>Private home</p>} />
+          </Route>
+          <Route path="*" element={<p>Not found</p>} />
+        </Routes>
+      </Notices>
     </MemoryRouter>
   );
 }
@@ -40,11 +43,7 @@ describe("Signup", () => {
   });
 
   it("redirects to /home (not /dashboard) once the new session loads", async () => {
-    authClient.signUp.email.mockImplementation(async (_body, options) => {
-      options.onRequest();
-      options.onSuccess?.();
-      return { data: {}, error: null };
-    });
+    authClient.signUp.email.mockResolvedValue({ data: {}, error: null });
     const user = userEvent.setup();
     const { rerender } = render(tree());
 
@@ -66,18 +65,27 @@ describe("Signup", () => {
   });
 
   it("shows the error and stays on the signup page when sign-up fails", async () => {
-    authClient.signUp.email.mockImplementation(async (_body, options) => {
-      options.onRequest();
-      options.onError({ error: { message: "User already exists" } });
-      return { data: null, error: { message: "User already exists" } };
-    });
+    let finish;
+    authClient.signUp.email.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
     const user = userEvent.setup();
     render(tree());
 
     await fillAndSubmit(user);
 
-    expect(await screen.findByText("User already exists")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sign up" })).toBeTruthy();
+    const button = screen.getByRole("button", { name: "Sign up" });
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(button.disabled).toBe(true);
+    await act(async () =>
+      finish({ data: null, error: { message: "User already exists" } }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /Check your details or try signing in/,
+    );
+    expect(button.disabled).toBe(false);
   });
 
   it("redirects a user who is already signed in to /home", () => {

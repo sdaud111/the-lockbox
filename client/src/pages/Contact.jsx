@@ -1,5 +1,4 @@
 import { FiArrowRight } from "react-icons/fi";
-import BinaryBackground from "../components/BinaryBackground";
 import { siteContent } from "../config/siteContent";
 
 const { contact } = siteContent;
@@ -35,7 +34,10 @@ export function ContactContent({ embedded = false }) {
     >
       <div className="w-full rounded-3xl border border-accent/20 bg-panel/65 px-6 py-10 shadow-lg shadow-accent/5 sm:px-12 sm:py-14">
         <header className="mx-auto mb-8 max-w-xl text-center">
-          <Heading id="contact-heading" className="type-panel-title">
+          <Heading
+            id="contact-heading"
+            className={embedded ? "type-panel-title" : "type-route-title"}
+          >
             {contact.pageHeading}
           </Heading>
           <p className="mt-4 type-section-copy">{contact.description}</p>
@@ -96,7 +98,6 @@ export function ContactContent({ embedded = false }) {
 export default function Contact() {
   return (
     <div className="relative isolate flex-1 text-foreground">
-      <BinaryBackground spacing={20} radius={200} />
       <div className="relative z-10">
         <ContactContent />
       </div>

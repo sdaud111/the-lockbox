@@ -120,6 +120,10 @@
   @apply text-3xl font-semibold tracking-tight sm:text-4xl;
 }
 
+@utility type-route-title {
+  @apply type-panel-title text-accent;
+}
+
 @utility type-card-title {
   @apply text-xl font-semibold;
 }
@@ -147,6 +151,10 @@
 
 @utility workspace-panel {
   @apply min-w-0 rounded-3xl border border-foreground/10 bg-panel/80 p-5 shadow-lg shadow-overlay/5 sm:p-7;
+}
+
+@utility workspace-dialog {
+  @apply fixed inset-0 m-auto max-h-[85dvh] w-[92%] overflow-y-auto rounded-2xl border border-foreground/15 bg-panel p-5 text-foreground shadow-2xl backdrop:bg-black/55 sm:p-7;
 }
 
 @utility workspace-input {

@@ -2,23 +2,23 @@
 
 Checkbox tracker for the **frontend** (`client/`). Synchronized with [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) and [REQUIREMENTS.md](./REQUIREMENTS.md).
 
-Phases **T** and **0** are complete. Phase **1** was backend-only. The protected workspace has a local transfer preview and a read-only profile. Phases **2–7** still have work pending.
+Phases **T** and **0** are complete. Phase **1** was backend-only. The frontend API flows for Phases **2–6** are integrated. Manual verification with the configured database, storage bucket, and OAuth provider is pending.
 
 ---
 
 ## Phase Summary
 
-| Phase | Scope                                         | Status          | Notes                                                                |
-| ----- | --------------------------------------------- | --------------- | -------------------------------------------------------------------- |
-| T     | Tooling (Vitest, RTL, ESLint, root Oxfmt)     | ✅ Complete     | Test harness, `useAuth.js` split, initial route/auth/theme tests     |
-| 0     | Auth redirects & `VITE_API_URL` env           | ✅ Complete     | `Login`, `Signup`, `GoogleLoginButton`, `lib/env.js`                 |
-| 1     | Audit logging foundation                      | ➖ Backend Only | No frontend changes required                                         |
-| 2     | File upload UI (FR-04)                        | 🟡 Partial      | Local transfer preview on `Home`. API integration pending            |
-| 3     | File dashboard & verify integrity (FR-06/11)  | ⬜ Pending      | List, download, delete confirmation, verify button on `Home`         |
-| 4     | Share dialog & "Shared with me" (FR-07/08/10) | ⬜ Pending      | Share management modal, permissions, safe preview UX                 |
-| 5     | Share links UI & `/s/:token` page (FR-09/10)  | ⬜ Pending      | Presets, one-time copy URL, revoke, public link page                 |
-| 6     | Profile, Activity & Admin pages (FR-03/12/13) | 🟡 Partial      | Read-only `/profile`. Profile editing, activity, and admin pending   |
-| 7     | Cleanup & final verification                  | ⬜ Pending      | Remove duplicate `react-router`, lint/test/build/manual verification |
+| Phase | Scope                                            | Status                  | Notes                                                                   |
+| ----- | ------------------------------------------------ | ----------------------- | ----------------------------------------------------------------------- |
+| T     | Tooling (Vitest, RTL, ESLint, root Oxfmt)        | ✅ Complete             | Test harness, `useAuth.js` split, initial route/auth/theme tests        |
+| 0     | Auth redirects & `VITE_API_URL` env              | ✅ Complete             | `Login`, `Signup`, `GoogleLoginButton`, `lib/env.js`                    |
+| 1     | Audit logging foundation                         | ➖ Backend Only         | No frontend changes required                                            |
+| 2     | File upload UI (FR-04)                           | 🟡 Verification pending | Multipart upload, button spinner, and centered confirmation             |
+| 3     | File dashboard & verify integrity (FR-06/11)     | ✅ Integrated           | Owned files, metadata, downloads, delete confirmation, and verification |
+| 4     | Share dialog & "Shared with me" (FR-07/08/10)    | ✅ Integrated           | Recipient permissions and browser-native previews                       |
+| 5     | Share links UI & `/share/:token` page (FR-09/10) | ✅ Integrated           | Expiring links, one-time URL copy, link counts, and public share page   |
+| 6     | Profile, Activity & Admin pages (FR-03/12/13)    | ✅ Integrated           | Profile editing, personal activity, and administrator tools             |
+| 7     | Cleanup & final verification                     | ⬜ Pending              | Remove duplicate `react-router`, lint/test/build/manual verification    |
 
 ---
 
@@ -26,17 +26,17 @@ Phases **T** and **0** are complete. Phase **1** was backend-only. The protected
 
 - [x] **FR-01: User Registration and Authentication** — `Login.jsx`, `Signup.jsx`, and `GoogleLoginButton.jsx` implemented and tested.
 - [x] **FR-02: Session Management** — `AuthContext`, `useAuth()`, `ProtectedRoute`, `AdminRoute`, and `SignoutButton` implemented and tested.
-- [ ] **FR-03: User Profile Management** — `/profile` shows account details. Editing and password changes are pending (Phase 6).
-- [ ] **FR-04: File Upload** — `Home.jsx` previews a transfer locally. Connecting the form to `api.post("/files", formData)` is pending (Phase 2).
+- [x] **FR-03: User Profile Management** — Profile edits display names and changes passwords for credential accounts.
+- [x] **FR-04: File Upload** — Home sends multipart uploads and shows the result in a dialog.
 - [x] **FR-05: Secure File Storage (Client Boundary)** — No direct Supabase Storage access or keys in client code; all file operations route through backend `/api/*`.
-- [ ] **FR-06: File Management** — File list, download, and delete confirmation UI on `Home.jsx` pending (Phase 3).
-- [ ] **FR-07: File Sharing** — Share dialog and "Shared with me" section pending (Phase 4).
-- [ ] **FR-08: Sharing Permissions** — Permission controls (`view` / `download`) and inline preview UX pending (Phase 4).
-- [ ] **FR-09: Expiring Share Links** — Link creation/copy UI and public `/s/:token` page pending (Phase 5).
-- [ ] **FR-10: Access Revocation** — Revoke controls for user shares and share links pending (Phases 4–5).
-- [ ] **FR-11: File Integrity Verification** — SHA-256 display and "Verify integrity" action pending (Phases 2–3).
-- [ ] **FR-12: Audit Logging** — `/activity` page for user's own events pending (Phase 6).
-- [ ] **FR-13: Administrative Functionality** — `AdminRoute` done; full `/admin` user management and audit log tables pending (Phase 6).
+- [x] **FR-06: File Management** — Owners can list, download, verify, and delete files.
+- [x] **FR-07: File Sharing** — Owners can share by email. Recipients see active shares on All Files.
+- [x] **FR-08: Sharing Permissions** — View and download permissions control the visible actions. Native previews cover images and text. PDF and Office rendering remains pending.
+- [x] **FR-09: Expiring Share Links** — Owners can create and copy expiring links. Public links open at `/share/:token`.
+- [x] **FR-10: Access Revocation** — Owners can revoke recipient and link access.
+- [x] **FR-11: File Integrity Verification** — Users can copy SHA-256 values and run on-demand integrity checks from My Files.
+- [x] **FR-12: Audit Logging** — Activity shows the signed-in user's paginated events.
+- [x] **FR-13: Administrative Functionality** — Admin supports account roles and bans and filters the system audit log.
 
 ---
 
@@ -46,8 +46,8 @@ Phases **T** and **0** are complete. Phase **1** was backend-only. The protected
 - [x] Credentials enabled on both `authClient` and `api` (`withCredentials: true`).
 - [x] Open-redirect protection on `Login.jsx` `state.from` path validation.
 - [x] Client route guards (`ProtectedRoute`, `AdminRoute`) implemented for UX (server remains authoritative).
-- [ ] Consistent error UX for `401`, `404`, `413`, `429`, and integrity failures across upcoming file/share/link/admin views.
-- [ ] One-time share link copy warning implemented (Phase 5).
+- [x] Consistent error UX for `401`, `404`, `413`, `429`, and integrity failures across file, share, link, and admin views.
+- [x] One-time share link copy warning implemented (Phase 5).
 
 ---
 
@@ -71,44 +71,45 @@ Phases **T** and **0** are complete. Phase **1** was backend-only. The protected
 
 - No frontend tasks in this phase.
 
-### Phase 2: File Upload UI 🟡 Partial
+### Phase 2: File Upload UI
 
-- [x] Build the local file picker, validation, and transfer preview on `Home.jsx`
-- [ ] Connect the upload form to `api.post("/files", formData)`
-- [ ] Show validation/error messages (`400`, `401`, `413`, `429`, `500`)
-- [ ] Display returned `sha256` digest on successful upload
-- [ ] Add Vitest + RTL tests and verify live upload against backend
+- [x] Build the file picker and validation on `Home.jsx`
+- [x] Connect the upload form to `api.post("/files", formData)`
+- [x] Show validation/error messages (`400`, `401`, `413`, `429`, `500`)
+- [x] Show a confirmation dialog and offer a copy action for the stored `sha256` digest in My Files
+- [x] Add Vitest + RTL integration tests
+- [ ] Verify live upload against a configured backend and Supabase Storage
 
-### Phase 3: File Dashboard and Integrity Verification ⬜ Pending
+### Phase 3: File Dashboard and Integrity Verification
 
-- [ ] Replace `Home.jsx` placeholder with owned files list/table
-- [ ] Implement download action (`responseType: "blob"` + `URL.revokeObjectURL`)
-- [ ] Implement delete action with confirmation dialog
-- [ ] Implement "Verify integrity" action (`POST /api/files/:id/verify`) with status display
-- [ ] Add Vitest + RTL tests
+- [x] List owned files below the upload form in `Home.jsx`
+- [x] Implement download action (`responseType: "blob"` + `URL.revokeObjectURL`)
+- [x] Implement delete action with confirmation dialog
+- [x] Implement "Verify integrity" action (`POST /api/files/:id/verify`) with status display
+- [x] Add Vitest + RTL tests
 
-### Phase 4: User-to-User Sharing and Permissions UI ⬜ Pending
+### Phase 4: User-to-User Sharing and Permissions UI
 
-- [ ] Share dialog per owned file (email, `view`/`download`, optional expiry, generic response)
-- [ ] Edit permission/expiry and revoke controls for existing shares
-- [ ] "Shared with me" section on `Home.jsx` with permission badge and preview/download buttons
-- [ ] Add Vitest + RTL tests
+- [x] Access settings per owned file (email, `view`/`download`, optional expiry, generic response)
+- [x] Edit permission/expiry and revoke controls for existing shares
+- [x] List active incoming shares on All Files with the permitted preview and download controls
+- [x] Add Vitest + RTL tests
 
-### Phase 5: Expiring Share Links UI ⬜ Pending
+### Phase 5: Expiring Share Links UI
 
-- [ ] Link management section in share dialog (`1h`/`24h`/`7d` presets, one-time URL copy + warning, revoke)
-- [ ] Public `/s/:token` page (`SharedLink.jsx`) outside `ProtectedRoute`
-- [ ] Handle `404` (invalid/expired/revoked) and `429` (rate limit) states
-- [ ] Add Vitest + RTL tests
+- [x] Link management in file access settings (`1h`/`24h`/`7d` presets, one-time URL copy + warning, revoke)
+- [x] Public `/share/:token` and `/s/:token` routes (`SharedLink.jsx`) outside `ProtectedRoute`
+- [x] Handle `404` (invalid/expired/revoked) and `429` (rate limit) states
+- [x] Add Vitest + RTL tests
 
-### Phase 6: Profile, Activity and Admin Pages 🟡 Partial
+### Phase 6: Profile, Activity and Admin Pages
 
 - [x] Display signed-in account details on the protected `/profile` page
-- [ ] Add profile editing and password changes (`authClient.updateUser`, `authClient.changePassword`)
-- [ ] `/activity` page (paginated own audit events)
-- [ ] `/admin` page (user table with role/ban/unban + filterable audit log table)
-- [ ] Add nav links in `src/config/siteContent.js` / `Navbar.jsx`
-- [ ] Add Vitest + RTL tests
+- [x] Add profile editing and password changes (`authClient.updateUser`, `authClient.changePassword`)
+- [x] `/activity` page (paginated own audit events)
+- [x] `/admin` page (user table with role/ban/unban + filterable audit log table)
+- [x] Add nav links in `src/config/siteContent.js` / `Navbar.jsx`
+- [x] Add Vitest + RTL tests
 
 ### Phase 7: Cleanup and Final Verification ⬜ Pending
 

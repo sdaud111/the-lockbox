@@ -49,6 +49,33 @@ describe("public page navigation", () => {
   });
 
   it.each([
+    ["/", "Home"],
+    ["/login", "Login"],
+    ["/signup", "Sign up"],
+    ["/services", "Services"],
+    ["/about", "About"],
+    ["/contact", "Contact Us"],
+    ["/faqs", "FAQs"],
+    ["/settings", "Settings"],
+    ["/privacy", "Privacy Policy"],
+    ["/terms", "Terms & Conditions"],
+    ["/missing-page", "Page not found"],
+  ])("shows the route breadcrumb at %s", (path, label) => {
+    renderRoute(path);
+
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(breadcrumb.querySelector('[aria-current="page"]').textContent).toBe(
+      label,
+    );
+    const home = within(breadcrumb).queryByRole("link", { name: "Home" });
+    if (path === "/") {
+      expect(home).toBeNull();
+    } else {
+      expect(home.getAttribute("href")).toBe("/");
+    }
+  });
+
+  it.each([
     ["/services", "File transfer features"],
     ["/about", "About The Lockbox"],
     ["/contact", "Contact The Lockbox"],

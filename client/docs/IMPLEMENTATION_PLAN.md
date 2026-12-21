@@ -4,20 +4,20 @@ Phased frontend roadmap derived from [REQUIREMENTS.md](./REQUIREMENTS.md), [ARCH
 
 ## Current Frontend Status
 
-| Functionality                                                               | Status                                     |
-| --------------------------------------------------------------------------- | ------------------------------------------ |
-| Tooling: Oxfmt (root), Vitest + RTL + jsdom, ESLint cleanup                 | ✅ Implemented (Phase T)                   |
-| Auth redirects (`Login`, `Signup`, `GoogleLoginButton`), `VITE_API_URL` env | ✅ Implemented (Phase 0)                   |
-| `AuthContext` / `useAuth`, `ProtectedRoute`, `AdminRoute`, `SignoutButton`  | ✅ Implemented                             |
-| Marketing pages and `MainLayout`                                            | ✅ Implemented                             |
-| Light and dark appearance in Settings                                       | ✅ Implemented                             |
-| `lib/axios.js` API client                                                   | 🟡 Configured, not yet used by UI          |
-| File upload form on `Home` (FR-04)                                          | 🟡 Local preview implemented (Phase 2)     |
-| File dashboard, download, delete, verify integrity (FR-06, FR-11)           | ⬜ Pending (Phase 3)                       |
-| Share dialog, permissions, preview, "Shared with me" (FR-07, FR-08, FR-10)  | ⬜ Pending (Phase 4)                       |
-| Expiring share link UI & public `/s/:token` page (FR-09, FR-10)             | ⬜ Pending (Phase 5)                       |
-| Profile, Activity, and Admin pages (FR-03, FR-12, FR-13)                    | 🟡 Read-only Profile implemented (Phase 6) |
-| Remove duplicate `react-router` dependency & final verification             | ⬜ Pending (Phase 7)                       |
+| Functionality                                                               | Status                                               |
+| --------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Tooling: Oxfmt (root), Vitest + RTL + jsdom, ESLint cleanup                 | ✅ Implemented (Phase T)                             |
+| Auth redirects (`Login`, `Signup`, `GoogleLoginButton`), `VITE_API_URL` env | ✅ Implemented (Phase 0)                             |
+| `AuthContext` / `useAuth`, `ProtectedRoute`, `AdminRoute`, `SignoutButton`  | ✅ Implemented                                       |
+| Marketing pages and `MainLayout`                                            | ✅ Implemented                                       |
+| Light and dark appearance in Settings                                       | ✅ Implemented                                       |
+| `lib/axios.js` API client                                                   | 🟡 Used by the file, sharing, and activity screens   |
+| File upload form on `Home` (FR-04)                                          | 🟡 Multipart upload integrated (Phase 2)             |
+| File dashboard, download, delete, verify integrity (FR-06, FR-11)           | ✅ Integrated (Phase 3)                              |
+| Share dialog, permissions, preview, "Shared with me" (FR-07, FR-08, FR-10)  | ✅ Integrated (Phase 4)                              |
+| Expiring share link UI & public `/share/:token` page (FR-09, FR-10)         | ✅ Integrated (Phase 5)                              |
+| Profile, Activity, and Admin pages (FR-03, FR-12, FR-13)                    | 🟡 Profile, activity, and admin integrated (Phase 6) |
+| Remove duplicate `react-router` dependency & final verification             | ⬜ Pending (Phase 7)                                 |
 
 ## Phase Dependencies
 
@@ -26,10 +26,10 @@ Phase T (tooling: Vitest + RTL + ESLint + Oxfmt)  ✅ done
    └─> Phase 0 (auth redirects + VITE_API_URL)  ✅ done
           ├─> Phase 1 (backend audit logging — no frontend work)  ➖
           └─> Phase 2 (upload form on Home)  [backend POST /api/files ready]
-                 └─> Phase 3 (file dashboard + verify integrity)  [needs backend Phase 3]
-                        ├─> Phase 4 (share dialog + Shared with me)  [needs backend Phase 4]
-                        │      └─> Phase 5 (share links + /s/:token)  [needs backend Phase 5]
-                        └─> Phase 6 (Profile, Activity, Admin pages)  [needs backend Phase 6 for audit tables]
+                 └─> Phase 3 (file dashboard + verify integrity)  [uses backend Phase 3]
+                        ├─> Phase 4 (share dialog + Shared with me)  [uses backend Phase 4]
+                        │      └─> Phase 5 (share links + /s/:token)  [uses backend Phase 5]
+                        └─> Phase 6 (Profile, Activity, Admin pages)  [uses backend Phase 6 for audit tables]
                                                                 └─> Phase 7 (cleanup + final verification)
 ```
 
@@ -65,9 +65,9 @@ Audit schema, `logEvent` service, and Better Auth audit hooks live entirely in `
 
 **Backend status:** `POST /api/files` is already implemented and tested (see [API_SPECIFICATION.md](./API_SPECIFICATION.md)).
 
-- The form in `Home.jsx` already previews the selected file, edited name, encryption, access, permissions, and expiry. Connect the form to `api.post("/files", formData)` for live upload.
+- `Home.jsx` submits the selected file directly through `api.post("/files", formData)` and applies access settings after upload.
 - Display clear validation/error states for `400`, `401`, `413` (10 MB limit), `429` (rate limit), and `500`.
-- On `201 Created`, display uploaded file summary including the returned `sha256` digest (with copy affordance).
+- On `201 Created`, show a centered confirmation. The SHA-256 copy action is available on each row in My Files.
 - Add Vitest + RTL tests covering valid upload, validation error, `413` oversized error, and loading state.
 - **Verify:** live upload against backend + Supabase Storage shows ciphertext in bucket and displays matching SHA-256 in UI.
 
@@ -77,7 +77,7 @@ Audit schema, `logEvent` service, and Better Auth audit hooks live entirely in `
 
 **Depends on:** Phase 2 + backend Phase 3 endpoints.
 
-- Add the owned file list to the workspace with file name, size, MIME type, upload date, and SHA-256.
+- List owned files across the workspace with their names, upload dates, and icon actions. The SHA-256 action copies the hash to the clipboard.
 - Implement download action (`api.get("/files/:id/download", { responseType: "blob" })`), safe blob URL trigger + `URL.revokeObjectURL`.
 - Implement delete action with confirmation dialog (`DELETE /api/files/:id`).
 - Implement "Verify integrity" action (`POST /api/files/:id/verify`) with clear pass/fail feedback.
@@ -91,7 +91,7 @@ Audit schema, `logEvent` service, and Better Auth audit hooks live entirely in `
 
 - Build share dialog per owned file: recipient email input, `view` / `download` permission selector, optional expiry picker, generic confirmation message (matching anti-enumeration backend response).
 - List current shares in the dialog with edit permission/expiry (`PATCH /api/shares/:id`) and revoke (`DELETE /api/shares/:id`) actions.
-- Add "Shared with me" section on `Home.jsx` (`GET /api/files/shared-with-me`) showing permission badge, preview button (`GET /api/files/:id/preview` for safe types), and download button (only for `download` permission).
+- Show incoming shares on the protected All Files page using `GET /api/files/shared-with-me`. Render supported previews and offer downloads when the share grants that permission.
 - Add Vitest + RTL tests.
 
 ---
@@ -101,7 +101,7 @@ Audit schema, `logEvent` service, and Better Auth audit hooks live entirely in `
 **Depends on:** Phase 4 + backend Phase 5 endpoints.
 
 - Add share-link section inside the share dialog: create link with `1h` / `24h` / `7d` expiry preset and `view` / `download` permission (`POST /api/files/:id/links`), show one-time full URL with copy button and warning, list existing links (`GET /api/files/:id/links`), revoke button (`DELETE /api/links/:id`).
-- Create public `/s/:token` page (`SharedLink.jsx`) outside `ProtectedRoute` calling `GET /api/public/links/:token` and `/download`.
+- Create public `/share/:token` page (`SharedLink.jsx`) outside `ProtectedRoute` with a `/s/:token` alias, calling `GET /api/public/links/:token` and `/download`.
 - Handle invalid/expired/revoked (`404`) and rate-limited (`429`) states cleanly.
 - Add Vitest + RTL tests.
 

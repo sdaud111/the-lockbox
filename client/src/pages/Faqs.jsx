@@ -6,7 +6,6 @@ import {
   FiHelpCircle,
   FiSearch,
 } from "react-icons/fi";
-import BinaryBackground from "../components/BinaryBackground";
 
 const panel = "rounded-2xl border border-foreground/10 bg-panel/55";
 const focus =
@@ -81,7 +80,10 @@ export function FaqsContent({ embedded = false }) {
       className="public-section mx-auto max-w-4xl"
     >
       <header className="mb-8 text-center sm:mb-10">
-        <PageHeading id="faq-heading" className="type-page-title">
+        <PageHeading
+          id="faq-heading"
+          className={embedded ? "type-page-title" : "type-route-title"}
+        >
           {siteContent.faqs.heading}
         </PageHeading>
         <p className="mx-auto mt-4 max-w-xl type-section-copy">
@@ -149,7 +151,6 @@ export function FaqsContent({ embedded = false }) {
 export default function Faqs() {
   return (
     <div className="relative isolate flex-1 text-foreground">
-      <BinaryBackground spacing={20} radius={200} />
       <div className="relative z-10">
         <FaqsContent />
       </div>

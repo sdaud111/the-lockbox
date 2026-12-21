@@ -1,5 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { rootCertificates } from "node:tls";
 import { loadEnv, readOriginEnv } from "../config/env.js";
 import { auth } from "../auth.js";
 
@@ -103,6 +107,29 @@ describe("loadEnv", () => {
         return true;
       },
     );
+  });
+
+  it("loads an optional database CA and rejects unreadable or invalid certificates", () => {
+    assert.equal(loadEnv(validEnv).DATABASE_CA, undefined);
+    const directory = mkdtempSync(join(tmpdir(), "lockbox-ca-"));
+    const filename = join(directory, "provider.crt");
+    try {
+      const settings = { ...validEnv, DATABASE_CA_FILE: filename };
+      assert.throws(
+        () => loadEnv(settings),
+        /DATABASE_CA_FILE must point to a readable PEM CA certificate/,
+      );
+      writeFileSync(filename, rootCertificates[0]);
+      assert.equal(loadEnv(settings).DATABASE_CA, rootCertificates[0]);
+      writeFileSync(filename, "invalid certificate");
+      assert.throws(
+        () => loadEnv(settings),
+        /DATABASE_CA_FILE must point to a readable PEM CA certificate/,
+      );
+    } finally {
+      rmSync(filename, { force: true });
+      rmdirSync(directory);
+    }
   });
 
   it("validates PORT and defaults it to 3000", () => {

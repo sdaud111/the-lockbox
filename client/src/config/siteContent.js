@@ -28,6 +28,7 @@ export const siteContent = {
   homeHref: "/",
   homeLabel: siteName + " home",
   mainNavigationLabel: "Main navigation",
+  breadcrumbLabel: "Breadcrumb",
   footerNavigationLabel: "Footer",
   copyright: "All rights reserved.",
   hero: {
@@ -67,13 +68,13 @@ export const siteContent = {
   services: {
     heading: "File transfer features",
     description:
-      "Sign-in is available now. The encrypted upload backend is ready, and the browser workspace for uploading and sharing files is in development.",
+      "Upload files securely, share them with selected recipients, and review your account activity.",
     capabilities: [
       {
         title: "Encrypted upload",
         icon: FiUpload,
         description:
-          "The server encrypts files before saving them to private storage. The upload form is in development.",
+          "Upload a file from your workspace. The server encrypts it before saving it to private storage.",
       },
       {
         title: "Encryption options",
@@ -85,19 +86,19 @@ export const siteContent = {
         title: "Recipient permissions",
         icon: FiUsers,
         description:
-          "Planned sharing controls let you choose who can view or download a file and revoke access later.",
+          "Choose who can view or download a file and revoke their access later.",
       },
       {
         title: "Expiring links",
         icon: FiLink,
         description:
-          "Planned share links will expire after a time you set. You’ll also be able to revoke a link early.",
+          "Create links that expire after a time you set and revoke them early if needed.",
       },
       {
         title: "Transfer status and file activity",
         icon: FiActivity,
         description:
-          "The planned workspace will show transfer progress and file activity, including view counts.",
+          "Check upload results, review account activity, and see how often each share link was accessed.",
       },
       {
         title: "Secure sign-in",
@@ -153,8 +154,7 @@ export const siteContent = {
         id: "uploads",
         topic: "Uploads",
         question: "How large can an upload be?",
-        answer:
-          "The upload backend accepts one file at a time, up to 10 MB. The upload form in the browser workspace is in development.",
+        answer: "The upload workspace accepts one file at a time, up to 10 MB.",
       },
       {
         id: "encryption",
@@ -168,32 +168,47 @@ export const siteContent = {
         topic: "Permissions",
         question: "Who will be able to see the files I share?",
         answer:
-          "The planned sharing controls let you choose recipients by email and grant view or download access. Expiring links will also be available when link sharing launches.",
+          "Choose recipients by email and grant view or download access. You can also create an expiring share link.",
       },
       {
         id: "expiry",
         topic: "Share links",
         question: "Will shared access expire?",
         answer:
-          "Planned share links will offer expiry options of one hour, 24 hours, or seven days. File owners will be able to revoke access before it expires.",
+          "Share links expire after one hour, 24 hours, or seven days. File owners can also revoke access before it expires.",
       },
       {
         id: "activity",
         topic: "Transfer activity",
         question: "Will I be able to see when my files are viewed?",
         answer:
-          "The planned transfer dashboard will show transfer status and view counts. The backend already records sign-in and upload events.",
+          "Manage access shows the combined number of previews and downloads for each share link. Activity shows actions recorded for your account.",
       },
     ],
   },
   auth: {
-    login: { heading: loginLabel, error: "Login failed" },
-    signup: { heading: "Create an account", submitLabel: signupLabel },
+    login: {
+      heading: loginLabel,
+      error:
+        "We couldn’t sign you in right now. Give it another try in a moment.",
+      credentials:
+        "That email and password didn’t match. Check them and try again.",
+    },
+    signup: {
+      heading: "Create an account",
+      submitLabel: signupLabel,
+      error:
+        "We couldn’t create your account. Check your details or try signing in.",
+    },
     fields: { name: "Name", email: "Email", password: "Password" },
-    loading: "Please wait…",
     separator: "or",
     google: "Continue with Google",
+    googleError: "Could not start Google sign-in. Try again.",
     signout: "Sign out",
+    signoutError: "Could not sign out. Try again.",
+    checkingSession: "Checking your session…",
+    sessionError:
+      "We couldn’t check your session. Try refreshing the page in a moment.",
   },
   settings: {
     heading: "Settings",
@@ -206,10 +221,8 @@ export const siteContent = {
   },
   workspace: {
     navigationLabel: "Workspace navigation",
-    breadcrumbLabel: "Breadcrumb",
     uploadLabel: "Upload",
-    description:
-      "Choose a file and review how recipients will be able to access it.",
+    description: "Choose a file and set who can access it.",
     picker: {
       heading: "Select a file",
       dropLabel: "Drag a file here",
@@ -218,6 +231,9 @@ export const siteContent = {
       chooseLabel: "Browse files",
       replaceLabel: "Replace file",
       removeLabel: "Remove file",
+      actions: "Selected file actions",
+      previewError: "This file couldn’t be previewed.",
+      previewExcerpt: "Showing the first 128 KB.",
       oneFile: "Choose one file at a time.",
       empty: "Choose a file that contains data.",
       tooLarge: "Choose a file that is 10 MB or smaller.",
@@ -257,19 +273,164 @@ export const siteContent = {
         { value: "7d", label: "7 days" },
       ],
     },
-    preview: {
-      action: "Preview transfer",
-      heading: "Transfer preview",
-      description: "This preview keeps the file on your device.",
+    transfer: {
+      upload: "Upload file",
+      uploaded: "File uploaded",
+      failed: "Upload failed",
+      done: "Done",
+      shareError:
+        "The upload succeeded. Check the file’s access settings to verify sharing.",
     },
+  },
+  apiErrors: {
+    load: "Could not load this information. Try again.",
+    action: "Could not complete the request. Try again.",
+    session: "Your session expired. Sign in again.",
+    unavailable: "This item is unavailable or you no longer have access.",
+    tooLarge: "The file exceeds the 10 MB limit.",
+    unsupportedPreview: "Preview is unavailable for this file type.",
+    cooldown: "Too many requests. Wait a moment and try again.",
+    clipboard: "Could not copy automatically. Select and copy the text.",
+    integrity: "Could not verify file integrity.",
+  },
+  notices: {
+    heading: "Messages",
+    dismiss: "Dismiss message",
+    pageHeading: "This page couldn’t load",
+    pageError:
+      "Something went wrong loading this page. You can try it again or open another page.",
+  },
+  files: {
+    heading: "All Files",
+    href: "/files",
+    description: "Manage your uploads and open files shared with you.",
+    owned: "My files",
+    emptyOwned: "Your uploaded files will appear here.",
+    received: "Shared with me",
+    emptyReceived: "Files people share with you will appear here.",
+    sharedBy: "Shared by",
+    actions: "File actions",
+    loading: "Loading…",
+    retry: "Try again",
+    download: "Download",
+    copyHash: "Copy SHA-256",
+    hashCopied: "File hash copied.",
+    hashCopyError: "Could not copy the file hash.",
+    verify: "Verify integrity",
+    verified: "File integrity verified.",
+    remove: "Delete file",
+    confirmDelete:
+      "This permanently deletes the file and revokes all access to it.",
+    cancelDelete: "Cancel",
+    preview: "Preview file",
+    closePreview: "Close preview",
+    previewNote:
+      "Inline previews are available for supported images and text files.",
+    manage: "Manage access",
+    people: "People",
+    peopleHint: "Use the email address they sign in with.",
+    existingPeople: "Recipients",
+    links: "Share links",
+    grant: "Grant access",
+    update: "Save changes",
+    revoke: "Revoke access",
+    accessUpdated: "Access settings saved.",
+    accessRevoked: "Access revoked.",
+    invalidExpiry: "Choose an expiry in the future or leave it blank.",
+    optionalExpiry: "Expires at (optional)",
+    create: "Create link",
+    linkWarning: "Copy this URL now. The full link is shown only once.",
+    copyLink: "Copy link",
+    copied: "Copied.",
+    expiresAt: "Expires at",
+    noShares: "No recipient access has been recorded.",
+    noLinks: "No share links have been created.",
+    expired: "Expired",
+    revoked: "Revoked",
+    active: "Active",
+    accessCount: "Link accesses",
+    unavailableLink: "This share link is unavailable.",
+    shareHeading: "Shared file",
   },
   profile: {
     heading: "Profile",
     description: "Account details for your Lockbox workspace.",
+    saveName: "Save name",
+    nameSaved: "Display name saved.",
+    passwordHeading: "Change password",
+    currentPassword: "Current password",
+    newPassword: "New password",
+    passwordSaved: "Password changed. Other sessions were signed out.",
+    socialOnly:
+      "Password changes are available for accounts with an email and password sign-in.",
+  },
+  activity: {
+    heading: "Activity",
+    description: "Review activity recorded for your account.",
+    system: "System activity",
+    empty: "No activity matches these filters.",
+    action: "Action",
+    result: "Result",
+    time: "Date and time",
+    resource: "Resource",
+    actor: "Actor",
+    unknownActor: "Anonymous or deleted account",
+    success: "Succeeded",
+    failure: "Failed",
+    allActions: "All actions",
+    userId: "Actor user ID",
+    from: "From date",
+    to: "To date",
+    filter: "Apply filters",
+    page: "Page",
+    previous: "Previous",
+    next: "Next",
+    actionLabels: {
+      AUTH_SIGN_IN: "Login",
+      AUTH_SIGN_IN_FAILED: "Login attempt",
+      AUTH_SIGN_OUT: "Logout",
+      AUTH_SIGN_UP: "Sign up",
+      FILE_UPLOAD: "File upload",
+      FILE_UPLOAD_REJECTED: "Upload attempt",
+      FILE_DOWNLOAD: "File download",
+      FILE_PREVIEW: "File viewed",
+      FILE_DELETE: "File deleted",
+      SHARE_CREATE: "Access granted",
+      SHARE_UPDATE: "Access changed",
+      SHARE_REVOKE: "Access revoked",
+      LINK_CREATE: "Link created",
+      LINK_ACCESS: "Link opened",
+      LINK_REVOKE: "Link revoked",
+      INTEGRITY_FAILURE: "File check failed",
+      ACCESS_DENIED: "Access denied",
+      ADMIN_ROLE_CHANGE: "Role changed",
+      ADMIN_BAN_USER: "Account status changed",
+    },
+    resourceLabels: {
+      file: "File",
+      user: "Account",
+      auth: "Account",
+      session: "Session",
+      share: "Share",
+      link: "Share link",
+    },
+    unknownAction: "Account activity",
   },
   admin: {
     heading: "Admin",
-    description: "Administration tools will appear here.",
+    description: "Manage accounts and review system activity.",
+    users: "User accounts",
+    search: "Search by email",
+    searchAction: "Search",
+    noUsers: "No accounts match this search.",
+    role: "Role",
+    saveRole: "Save role",
+    ban: "Ban",
+    unban: "Unban",
+    banned: "Banned",
+    active: "Active",
+    saved: "Account updated.",
+    confirmBan: "Ban this account and end its active sessions?",
   },
   privacy: {
     heading: "Privacy Policy",
@@ -321,7 +482,13 @@ export const navigationItems = [
 
 export const workspaceLinks = [
   { id: "upload", label: siteContent.workspace.uploadLabel, href: "/home" },
+  {
+    id: "files",
+    label: siteContent.files.heading,
+    href: siteContent.files.href,
+  },
   { id: "profile", label: siteContent.profile.heading, href: "/profile" },
+  { id: "activity", label: siteContent.activity.heading, href: "/activity" },
 ];
 
 export const authLinks = [
@@ -350,6 +517,20 @@ export const legalLinks = [
     footerLabel: siteContent.terms.heading,
     href: "/terms",
   },
+];
+
+export const breadcrumbPages = [
+  ...navigationItems,
+  ...authLinks,
+  ...workspaceLinks,
+  ...legalLinks.map(({ href, footerLabel }) => ({
+    href,
+    label: footerLabel,
+  })),
+  { href: siteContent.settings.href, label: siteContent.settings.heading },
+  { href: "/admin", label: siteContent.admin.heading },
+  { href: "/share/:token", label: siteContent.files.shareHeading },
+  { href: "/s/:token", label: siteContent.files.shareHeading },
 ];
 
 // Keeps public links in the footer and shows account links for the current session.

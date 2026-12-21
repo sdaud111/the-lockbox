@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { FiLoader } from "react-icons/fi";
 
 const styles = {
   base: "inline-flex cursor-pointer items-center justify-center gap-2.5 transition-colors duration-500 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
@@ -23,24 +24,33 @@ export default function Button({
   pill = false,
   compact = false,
   disabled = false,
+  loading = false,
 }) {
   const Element = to ? Link : href ? "a" : "button";
   const shape = pill ? "rounded-full" : compact ? "rounded-md" : "rounded-lg";
 
   return (
     <Element
-      {...(to ? { to } : href ? { href } : { type, disabled })}
+      {...(to
+        ? { to }
+        : href
+          ? { href }
+          : {
+              type,
+              disabled: disabled || loading,
+              "aria-busy": loading || undefined,
+            })}
       onClick={onClick}
       className={`${styles.base} ${compact ? styles.compact : styles.regular} ${shape} ${
         variant === "plain" ? styles.plain : styles.solid
       }`}
     >
-      {icon && (
+      {(icon || loading) && (
         <span
           aria-hidden="true"
           className="inline-flex text-xl [&>svg]:size-[1em]"
         >
-          {icon}
+          {loading ? <FiLoader className="motion-safe:animate-spin" /> : icon}
         </span>
       )}
       {children}

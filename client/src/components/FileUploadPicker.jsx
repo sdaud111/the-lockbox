@@ -1,12 +1,17 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FiEye, FiFolder, FiTrash2 } from "react-icons/fi";
 import {
   PiCloudArrowUpDuotone,
   PiFileDuotone,
   PiFolderOpenDuotone,
-  PiTrashDuotone,
 } from "react-icons/pi";
 import { siteContent } from "../config/siteContent";
+import { useErrorNotice } from "../context/useNotice";
+import { previewTypesByExtension } from "../utils/transfers";
 import Button from "./Button";
+import FilePreview from "./FilePreview";
+import IconAction from "./IconAction";
+import Loader from "./Loader";
 
 const extensions = [
   ".pdf",
@@ -25,7 +30,14 @@ const extensions = [
   ".gif",
 ];
 const maxFileSize = 10 * 1024 * 1024;
+const maxTextPreviewSize = 128 * 1024;
 const { picker } = siteContent.workspace;
+const { files: copy, apiErrors } = siteContent;
+
+// Normalizes the file extension for validation and local preview.
+function getExtension(file) {
+  return file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+}
 
 // Checks the file properties available before the server validates its contents.
 function getFileError(files) {
@@ -35,22 +47,109 @@ function getFileError(files) {
   if (!file.size) return picker.empty;
   if (file.size > maxFileSize) return picker.tooLarge;
 
-  const extension = file.name.slice(file.name.lastIndexOf("."));
-  return extensions.includes(extension.toLowerCase()) ? "" : picker.unsupported;
+  return extensions.includes(getExtension(file)) ? "" : picker.unsupported;
+}
+
+// Previews a selected file in a dialog without starting an upload.
+function UploadFilePreview({ file, type, onClose }) {
+  const dialog = useRef(null);
+  const showError = useErrorNotice();
+  const [text, setText] = useState(null);
+  const isText = type.startsWith("text/");
+  const image = useMemo(
+    () => (isText ? null : file.slice(0, file.size, type)),
+    [file, isText, type],
+  );
+
+  const reportPreviewError = useCallback(() => {
+    dialog.current.close();
+    showError(picker.previewError);
+  }, [showError]);
+
+  useEffect(() => {
+    if (!dialog.current.open) dialog.current.showModal();
+  }, []);
+
+  useEffect(() => {
+    if (!isText) return;
+    let active = true;
+    file
+      .slice(0, maxTextPreviewSize)
+      .text()
+      .then(
+        (content) => {
+          if (active) setText(content);
+        },
+        () => {
+          if (active) reportPreviewError();
+        },
+      );
+    return () => {
+      active = false;
+    };
+  }, [file, isText, reportPreviewError]);
+
+  return (
+    <dialog
+      ref={dialog}
+      onClose={onClose}
+      aria-labelledby="upload-preview-heading"
+      className="workspace-dialog max-w-2xl"
+    >
+      <div className="grid gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h2
+            id="upload-preview-heading"
+            className="type-card-title text-accent"
+          >
+            {copy.preview}
+          </h2>
+          <Button
+            compact
+            variant="plain"
+            onClick={() => dialog.current.close()}
+          >
+            {copy.closePreview}
+          </Button>
+        </header>
+        <p className="text-sm font-medium text-muted wrap-anywhere">
+          {file.name}
+        </p>
+        {isText && text === null ? (
+          <Loader label={copy.loading} centered />
+        ) : (
+          <FilePreview
+            name={file.name}
+            text={isText ? text : undefined}
+            blob={image}
+            onError={reportPreviewError}
+          />
+        )}
+        {isText && file.size > maxTextPreviewSize && (
+          <p className="text-sm text-muted">{picker.previewExcerpt}</p>
+        )}
+      </div>
+    </dialog>
+  );
 }
 
 // Accepts a file from the native picker or by dropping it on the upload area.
-export default function FileUploadPicker({ file, onFileChange }) {
+export default function FileUploadPicker({
+  file,
+  onFileChange,
+  disabled = false,
+}) {
   const input = useRef(null);
-  const [error, setError] = useState("");
+  const showError = useErrorNotice();
   const [isDragging, setIsDragging] = useState(false);
+  const [previewFile, setPreviewFile] = useState(null);
 
   // Keeps the previous selection when a replacement fails validation.
   function selectFiles(files) {
-    if (!files.length) return;
+    if (disabled || !files.length) return;
     const message = getFileError(files);
-    setError(message);
-    if (!message) onFileChange(files[0]);
+    if (message) showError(message);
+    else onFileChange(files[0]);
   }
 
   // Allows the same file to be picked again after removal or validation.
@@ -62,7 +161,7 @@ export default function FileUploadPicker({ file, onFileChange }) {
   // Highlights the drop surface only for file drags.
   function handleDragOver(event) {
     event.preventDefault();
-    if (Array.from(event.dataTransfer.types).includes("Files"))
+    if (!disabled && Array.from(event.dataTransfer.types).includes("Files"))
       setIsDragging(true);
   }
 
@@ -79,80 +178,94 @@ export default function FileUploadPicker({ file, onFileChange }) {
     selectFiles(event.dataTransfer.files);
   }
 
-  // Clears both the selection and any validation error.
-  function removeFile() {
-    setError("");
-    onFileChange(null);
-  }
-
-  const chooseLabel = file ? picker.replaceLabel : picker.chooseLabel;
+  const previewType = file ? previewTypesByExtension[getExtension(file)] : null;
   const FileIcon = file ? PiFileDuotone : PiCloudArrowUpDuotone;
 
   return (
-    <section
-      className="workspace-panel flex h-[50vh] min-h-[22rem] flex-col"
-      aria-labelledby="file-picker-heading"
-    >
-      <h2 id="file-picker-heading" className="type-card-title">
+    <section className="mt-4 min-w-0" aria-labelledby="file-picker-heading">
+      <h3 id="file-picker-heading" className="sr-only">
         {picker.heading}
-      </h2>
+      </h3>
       <div
-        className={`mt-4 flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-y-auto rounded-2xl border border-dashed px-4 py-4 text-center transition-colors motion-reduce:transition-none ${isDragging ? "border-accent bg-accent/10" : "border-accent/45 bg-field/60"}`}
+        className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border-b border-foreground/10 px-2 py-3 transition-colors motion-reduce:transition-none sm:grid-cols-[auto_minmax(0,1fr)_auto] ${isDragging ? "bg-accent/10" : ""}`}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
-        <span className="mb-3 grid size-14 shrink-0 place-items-center rounded-2xl border border-accent/20 bg-accent/10 text-3xl text-accent">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-2xl text-accent">
           <FileIcon aria-hidden="true" />
         </span>
-        <p
-          className="w-full shrink-0 truncate text-lg font-semibold"
-          aria-live="polite"
-          title={file?.name}
-        >
-          {file?.name ?? picker.dropLabel}
-        </p>
-        <p
-          id="file-picker-guidance"
-          className="mt-2 max-w-xs shrink-0 text-sm leading-relaxed text-muted"
-        >
-          {picker.guidance}
-        </p>
+        <div className="min-w-0">
+          <p
+            className="truncate font-semibold"
+            aria-live="polite"
+            title={file?.name}
+          >
+            {file?.name ?? picker.dropLabel}
+          </p>
+          <p id="file-picker-guidance" className="mt-1 text-sm text-muted">
+            {picker.guidance}
+          </p>
+        </div>
         <input
           ref={input}
           type="file"
           hidden
+          disabled={disabled}
           accept={extensions.join(",")}
           aria-label={picker.heading}
           aria-describedby="file-picker-guidance"
           onChange={handlePickerChange}
         />
-        <div className="mt-4 flex shrink-0 flex-wrap justify-center gap-3">
-          <Button
-            compact
-            pill
-            variant="plain"
-            icon={<PiFolderOpenDuotone />}
-            onClick={() => input.current.click()}
-          >
-            {chooseLabel}
-          </Button>
-          {file && (
-            <button
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-muted hover:text-danger-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              type="button"
-              onClick={removeFile}
+        <div className="col-start-2 flex min-h-10 items-center sm:col-start-auto sm:min-h-11 sm:min-w-44 sm:justify-end xl:min-h-13">
+          {file ? (
+            <div
+              role="group"
+              aria-label={picker.actions}
+              className="flex items-center gap-1.5"
             >
-              <PiTrashDuotone aria-hidden="true" className="text-lg" />
-              {picker.removeLabel}
-            </button>
+              <IconAction
+                label={copy.preview}
+                hint={previewType ? undefined : apiErrors.unsupportedPreview}
+                icon={FiEye}
+                disabled={disabled || !previewType}
+                hasPopup="dialog"
+                leading
+                onClick={() => setPreviewFile(file)}
+              />
+              <IconAction
+                label={picker.replaceLabel}
+                icon={FiFolder}
+                disabled={disabled}
+                onClick={() => input.current.click()}
+              />
+              <IconAction
+                label={picker.removeLabel}
+                icon={FiTrash2}
+                disabled={disabled}
+                onClick={() => onFileChange(null)}
+              />
+            </div>
+          ) : (
+            <Button
+              compact
+              pill
+              variant="plain"
+              disabled={disabled}
+              icon={<PiFolderOpenDuotone />}
+              onClick={() => input.current.click()}
+            >
+              {picker.chooseLabel}
+            </Button>
           )}
         </div>
       </div>
-      {error && (
-        <p className="mt-4 text-sm font-semibold text-danger-text" role="alert">
-          {error}
-        </p>
+      {previewType && previewFile === file && (
+        <UploadFilePreview
+          file={file}
+          type={previewType}
+          onClose={() => setPreviewFile(null)}
+        />
       )}
     </section>
   );

@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Login from "./Login";
+import Notices from "../components/Notices";
 import ProtectedRoute from "../routes/ProtectedRoute";
 import { useAuth } from "../context/useAuth";
 import { authClient } from "../../lib/auth-client";
@@ -21,13 +22,15 @@ const signedOut = { user: null, isPending: false };
 function tree(initialEntries) {
   return (
     <MemoryRouter initialEntries={initialEntries}>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route element={<ProtectedRoute />}>
-          <Route path="/home" element={<p>Private home</p>} />
-          <Route path="/files" element={<p>Private files</p>} />
-        </Route>
-      </Routes>
+      <Notices>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route element={<ProtectedRoute />}>
+            <Route path="/home" element={<p>Private home</p>} />
+            <Route path="/files" element={<p>Private files</p>} />
+          </Route>
+        </Routes>
+      </Notices>
     </MemoryRouter>
   );
 }
@@ -98,17 +101,39 @@ describe("Login", () => {
   });
 
   it("shows the error and stays on the login page when sign-in fails", async () => {
-    authClient.signIn.email.mockResolvedValue({
-      data: null,
-      error: { message: "Invalid email or password" },
-    });
+    let finish;
+    authClient.signIn.email.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
     const user = userEvent.setup();
     render(tree(["/login"]));
 
     await fillAndSubmit(user);
 
-    expect(await screen.findByText("Invalid email or password")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Login" })).toBeTruthy();
+    const button = screen.getByRole("button", { name: "Login" });
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(button.disabled).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "Continue with Google" }).disabled,
+    ).toBe(true);
+    await act(async () =>
+      finish({
+        data: null,
+        error: {
+          code: "INVALID_EMAIL_OR_PASSWORD",
+          message: "Technical backend message",
+        },
+      }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /email and password didn’t match/,
+    );
+    expect(screen.queryByText("Technical backend message")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Dismiss message" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(button.disabled).toBe(false);
     expect(screen.queryByText("Private home")).toBeNull();
   });
 });

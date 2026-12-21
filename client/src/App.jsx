@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router-dom";
 import MainLayout from "./layouts/MainLayout";
+import Notices from "./components/Notices";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import AdminRoute from "./routes/AdminRoute";
 import Landing from "./pages/Landing";
@@ -7,6 +8,9 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Home from "./pages/Home";
 import Profile from "./pages/Profile";
+import Activity from "./pages/Activity";
+import AllFiles from "./pages/AllFiles";
+import SharedLink from "./pages/SharedLink";
 import Admin from "./pages/Admin";
 import Services from "./pages/Services";
 import About from "./pages/About";
@@ -16,34 +20,41 @@ import Settings from "./pages/Settings";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 import NotFound from "./pages/NotFound";
+import { siteContent } from "./config/siteContent";
 
 // Connects public pages and protected workspaces to the shared layout.
 export default function App() {
   return (
-    <Routes>
-      <Route element={<MainLayout />}>
-        <Route index element={<Landing />} />
-        <Route path="login" element={<Login />} />
-        <Route path="signup" element={<Signup />} />
-        <Route path="services" element={<Services />} />
-        <Route path="about" element={<About />} />
-        <Route path="contact" element={<Contact />} />
-        <Route path="faqs" element={<Faqs />} />
-        <Route path="settings" element={<Settings />} />
-        <Route path="privacy" element={<Privacy />} />
-        <Route path="terms" element={<Terms />} />
+    <Notices>
+      <Routes>
+        <Route element={<MainLayout />}>
+          <Route index element={<Landing />} />
+          <Route path="login" element={<Login />} />
+          <Route path="signup" element={<Signup />} />
+          <Route path="services" element={<Services />} />
+          <Route path="about" element={<About />} />
+          <Route path="contact" element={<Contact />} />
+          <Route path="faqs" element={<Faqs />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="privacy" element={<Privacy />} />
+          <Route path="terms" element={<Terms />} />
+          <Route path="share/:token" element={<SharedLink />} />
+          <Route path="s/:token" element={<SharedLink />} />
 
-        <Route element={<ProtectedRoute />}>
-          <Route path="home" element={<Home />} />
-          <Route path="profile" element={<Profile />} />
+          <Route element={<ProtectedRoute />}>
+            <Route path="home" element={<Home />} />
+            <Route path={siteContent.files.href} element={<AllFiles />} />
+            <Route path="profile" element={<Profile />} />
+            <Route path="activity" element={<Activity />} />
+          </Route>
+
+          <Route element={<AdminRoute />}>
+            <Route path="admin" element={<Admin />} />
+          </Route>
+
+          <Route path="*" element={<NotFound />} />
         </Route>
-
-        <Route element={<AdminRoute />}>
-          <Route path="admin" element={<Admin />} />
-        </Route>
-
-        <Route path="*" element={<NotFound />} />
-      </Route>
-    </Routes>
+      </Routes>
+    </Notices>
   );
 }
