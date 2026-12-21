@@ -1,4 +1,5 @@
 import { FaChevronRight } from "react-icons/fa";
+import { Link } from "react-router-dom";
 
 const styles = {
   text: "text-base leading-6",
@@ -23,14 +24,16 @@ export default function UnderlineLink({
   active = false,
   variant = "footer",
   showArrow = false,
+  route = false,
   textClassName = styles.text,
 }) {
   const isMenu = variant === "menu";
+  const Element = route ? Link : "a";
 
   return (
-    <a
-      href={href}
-      aria-current={active ? "location" : undefined}
+    <Element
+      {...(route ? { to: href } : { href })}
+      aria-current={active ? (route ? "page" : "location") : undefined}
       className={`${styles.link} ${textClassName} ${
         isMenu ? styles.menu : styles.footer
       }`}
@@ -49,6 +52,6 @@ export default function UnderlineLink({
           } ${active ? styles.active : styles.inactive}`}
         />
       </span>
-    </a>
+    </Element>
   );
 }

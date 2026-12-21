@@ -4,20 +4,20 @@ Phased frontend roadmap derived from [REQUIREMENTS.md](./REQUIREMENTS.md), [ARCH
 
 ## Current Frontend Status
 
-| Functionality                                                               | Status                                        |
-| --------------------------------------------------------------------------- | --------------------------------------------- |
-| Tooling: Oxfmt (root), Vitest + RTL + jsdom, ESLint cleanup                 | ✅ Implemented (Phase T)                      |
-| Auth redirects (`Login`, `Signup`, `GoogleLoginButton`), `VITE_API_URL` env | ✅ Implemented (Phase 0)                      |
-| `AuthContext` / `useAuth`, `ProtectedRoute`, `AdminRoute`, `SignoutButton`  | ✅ Implemented                                |
-| Marketing pages and `MainLayout`                                            | ✅ Implemented                                |
-| Light and dark appearance in Settings                                       | ✅ Implemented                                |
-| `lib/axios.js` API client                                                   | 🟡 Configured, not yet used by UI             |
-| File upload form on `Home` (FR-04)                                          | ⬜ Pending (Phase 2 — backend endpoint ready) |
-| File dashboard, download, delete, verify integrity (FR-06, FR-11)           | ⬜ Pending (Phase 3)                          |
-| Share dialog, permissions, preview, "Shared with me" (FR-07, FR-08, FR-10)  | ⬜ Pending (Phase 4)                          |
-| Expiring share link UI & public `/s/:token` page (FR-09, FR-10)             | ⬜ Pending (Phase 5)                          |
-| Profile, Activity, and Admin pages (FR-03, FR-12, FR-13)                    | ⬜ Pending (Phase 6)                          |
-| Remove duplicate `react-router` dependency & final verification             | ⬜ Pending (Phase 7)                          |
+| Functionality                                                               | Status                                     |
+| --------------------------------------------------------------------------- | ------------------------------------------ |
+| Tooling: Oxfmt (root), Vitest + RTL + jsdom, ESLint cleanup                 | ✅ Implemented (Phase T)                   |
+| Auth redirects (`Login`, `Signup`, `GoogleLoginButton`), `VITE_API_URL` env | ✅ Implemented (Phase 0)                   |
+| `AuthContext` / `useAuth`, `ProtectedRoute`, `AdminRoute`, `SignoutButton`  | ✅ Implemented                             |
+| Marketing pages and `MainLayout`                                            | ✅ Implemented                             |
+| Light and dark appearance in Settings                                       | ✅ Implemented                             |
+| `lib/axios.js` API client                                                   | 🟡 Configured, not yet used by UI          |
+| File upload form on `Home` (FR-04)                                          | 🟡 Local preview implemented (Phase 2)     |
+| File dashboard, download, delete, verify integrity (FR-06, FR-11)           | ⬜ Pending (Phase 3)                       |
+| Share dialog, permissions, preview, "Shared with me" (FR-07, FR-08, FR-10)  | ⬜ Pending (Phase 4)                       |
+| Expiring share link UI & public `/s/:token` page (FR-09, FR-10)             | ⬜ Pending (Phase 5)                       |
+| Profile, Activity, and Admin pages (FR-03, FR-12, FR-13)                    | 🟡 Read-only Profile implemented (Phase 6) |
+| Remove duplicate `react-router` dependency & final verification             | ⬜ Pending (Phase 7)                       |
 
 ## Phase Dependencies
 
@@ -65,7 +65,7 @@ Audit schema, `logEvent` service, and Better Auth audit hooks live entirely in `
 
 **Backend status:** `POST /api/files` is already implemented and tested (see [API_SPECIFICATION.md](./API_SPECIFICATION.md)).
 
-- Build upload form/component rendered inside `Home.jsx` using `api.post("/files", formData)`.
+- The form in `Home.jsx` already previews the selected file, edited name, encryption, access, permissions, and expiry. Connect the form to `api.post("/files", formData)` for live upload.
 - Display clear validation/error states for `400`, `401`, `413` (10 MB limit), `429` (rate limit), and `500`.
 - On `201 Created`, display uploaded file summary including the returned `sha256` digest (with copy affordance).
 - Add Vitest + RTL tests covering valid upload, validation error, `413` oversized error, and loading state.
@@ -77,7 +77,7 @@ Audit schema, `logEvent` service, and Better Auth audit hooks live entirely in `
 
 **Depends on:** Phase 2 + backend Phase 3 endpoints.
 
-- Replace `Home.jsx` placeholder layout with full file dashboard: owned file list (name, size, MIME type, upload date, SHA-256).
+- Add the owned file list to the workspace with file name, size, MIME type, upload date, and SHA-256.
 - Implement download action (`api.get("/files/:id/download", { responseType: "blob" })`), safe blob URL trigger + `URL.revokeObjectURL`.
 - Implement delete action with confirmation dialog (`DELETE /api/files/:id`).
 - Implement "Verify integrity" action (`POST /api/files/:id/verify`) with clear pass/fail feedback.
@@ -111,7 +111,7 @@ Audit schema, `logEvent` service, and Better Auth audit hooks live entirely in `
 
 **Depends on:** backend Phase 6 audit endpoints & hooks (Profile UI can start earlier using Better Auth `authClient`).
 
-- Create `/profile` page (`ProtectedRoute`): view/edit display name via `authClient.updateUser` and change password for email/password accounts via `authClient.changePassword`.
+- Extend the protected `/profile` page with display-name editing via `authClient.updateUser` and password changes for email/password accounts via `authClient.changePassword`.
 - Create `/activity` page (`ProtectedRoute`): paginated table of the current user's audit events (`GET /api/audit-logs`).
 - Build out `/admin` page (`AdminRoute`): user table (`authClient.admin.listUsers`, `setRole`, `banUser`, `unbanUser`) and filterable, paginated audit log table (`GET /api/admin/audit-logs`).
 - Add navigation links in `src/config/siteContent.js` / `Navbar.jsx` as pages go live.

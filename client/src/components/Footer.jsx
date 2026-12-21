@@ -2,12 +2,15 @@ import { FaMapMarkerAlt, FaPhoneAlt, FaEnvelope } from "react-icons/fa";
 
 import BrandLogo from "./BrandLogo";
 import UnderlineLink from "./UnderlineLink";
+import { useAuth } from "../context/useAuth";
 
 import {
+  authLinks,
   siteContent,
-  footerGroups,
+  getFooterGroups,
   legalLinks,
   socialPlatforms,
+  workspaceLinks,
 } from "../config/siteContent";
 
 const styles = {
@@ -36,6 +39,10 @@ export default function Footer({
   email = siteContent.contact.email,
   socialLinks = {},
 }) {
+  const { user, isPending } = useAuth();
+  const footerGroups = getFooterGroups(
+    user ? workspaceLinks : isPending ? [] : authLinks,
+  );
   const contactItems = [
     {
       key: "address",
@@ -123,7 +130,11 @@ export default function Footer({
               <ul className={styles.linkList}>
                 {group.links.map((link) => (
                   <li key={link.href}>
-                    <UnderlineLink {...link} textClassName={styles.text} />
+                    <UnderlineLink
+                      {...link}
+                      route
+                      textClassName={styles.text}
+                    />
                   </li>
                 ))}
               </ul>
@@ -143,6 +154,7 @@ export default function Footer({
                 key={href}
                 label={label}
                 href={href}
+                route
                 textClassName={styles.text}
               />
             ))}

@@ -27,7 +27,9 @@ describe("ThemeToggle", () => {
     render(<ThemeToggle />);
 
     expect(document.documentElement.classList.contains("dark")).toBe(true);
-    expect(screen.getByRole("radio", { name: "Dark mode" }).checked).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "Switch to light mode" }),
+    ).toBeTruthy();
   });
 
   it("falls back to the system preference when nothing is saved", () => {
@@ -36,7 +38,9 @@ describe("ThemeToggle", () => {
     render(<ThemeToggle />);
 
     expect(document.documentElement.classList.contains("dark")).toBe(true);
-    expect(screen.getByRole("radio", { name: "Dark mode" }).checked).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "Switch to light mode" }),
+    ).toBeTruthy();
     expect(localStorage.getItem("theme")).toBeNull();
   });
 
@@ -46,12 +50,17 @@ describe("ThemeToggle", () => {
 
     expect(document.documentElement.classList.contains("dark")).toBe(false);
 
-    await user.click(screen.getByRole("radio", { name: "Dark mode" }));
+    const toggle = screen.getByRole("button", { name: "Switch to dark mode" });
+    expect(screen.getAllByRole("button")).toEqual([toggle]);
+    await user.click(toggle);
 
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(localStorage.getItem("theme")).toBe("dark");
 
-    await user.click(screen.getByRole("radio", { name: "Light mode" }));
+    expect(screen.getByRole("button", { name: "Switch to light mode" })).toBe(
+      toggle,
+    );
+    await user.keyboard("{Enter}");
 
     expect(document.documentElement.classList.contains("dark")).toBe(false);
     expect(localStorage.getItem("theme")).toBe("light");
@@ -61,8 +70,8 @@ describe("ThemeToggle", () => {
     render(<ThemeToggle />);
 
     expect(document.documentElement.classList.contains("dark")).toBe(false);
-    expect(screen.getByRole("radio", { name: "Light mode" }).checked).toBe(
-      true,
-    );
+    expect(
+      screen.getByRole("button", { name: "Switch to dark mode" }),
+    ).toBeTruthy();
   });
 });

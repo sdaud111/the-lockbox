@@ -2,7 +2,7 @@
 
 ## Context
 
-This document describes the frontend architecture (`client/`) for **The Lockbox**, aligned with [REQUIREMENTS.md](./REQUIREMENTS.md) and [API_SPECIFICATION.md](./API_SPECIFICATION.md). Tooling (Phase T) and auth/redirect/env fixes (Phase 0) are complete. File upload, file management, sharing, expiring links, profile, activity, and admin UIs remain planned.
+This document describes the frontend architecture (`client/`) for **The Lockbox**, aligned with [REQUIREMENTS.md](./REQUIREMENTS.md) and [API_SPECIFICATION.md](./API_SPECIFICATION.md). Tooling (Phase T) and auth/redirect/env fixes (Phase 0) are complete. The protected workspace has a local transfer preview and a read-only profile. Live transfers, file management, profile editing, activity, and admin features remain planned.
 
 ---
 
@@ -18,11 +18,11 @@ This document describes the frontend architecture (`client/`) for **The Lockbox*
 | Light and dark appearance                     | **Implemented** | `src/pages/Settings.jsx`, `src/utils/theme.js`, `src/config/siteTheme.css`                          |
 | Env validation & API clients                  | **Implemented** | `lib/env.js`, `lib/auth-client.js`, `lib/axios.js` (`api` currently unused)                         |
 | Tooling & automated tests                     | **Implemented** | `vitest.config.js`, `src/test/setup.js`, colocated `*.test.jsx` / `*.test.js`                       |
-| File upload UI (FR-04)                        | **Pending**     | Phase 2 (on `Home.jsx`)                                                                             |
-| File dashboard & integrity verify (FR-06/11)  | **Pending**     | Phase 3 (`Home.jsx` is currently a placeholder)                                                     |
+| File upload UI (FR-04)                        | **Preview**     | `Home.jsx` and `FileUploadPicker.jsx` prepare a local transfer preview. API integration is pending. |
+| File dashboard & integrity verify (FR-06/11)  | **Pending**     | Phase 3                                                                                             |
 | Share dialog & Shared with me (FR-07/08/10)   | **Pending**     | Phase 4                                                                                             |
 | Share link UI & `/s/:token` page (FR-09/10)   | **Pending**     | Phase 5                                                                                             |
-| Profile, Activity & Admin pages (FR-03/12/13) | **Pending**     | Phase 6 (`Admin.jsx` is currently a placeholder)                                                    |
+| Profile, Activity & Admin pages (FR-03/12/13) | **Partial**     | `Profile.jsx` displays account details. Profile editing, activity, and full admin UI are pending.   |
 
 ---
 
@@ -80,25 +80,31 @@ client/
 
 ## 4. Route Map
 
-| Path                                                             | Guard            | Component       | Status                                         |
-| ---------------------------------------------------------------- | ---------------- | --------------- | ---------------------------------------------- |
-| `/`                                                              | Public           | `Landing`       | Implemented                                    |
-| `/login`                                                         | Public           | `Login`         | Implemented                                    |
-| `/signup`                                                        | Public           | `Signup`        | Implemented                                    |
-| `/settings`                                                      | Public           | `Settings`      | Light and dark appearance                      |
-| `/services`, `/about`, `/contact`, `/faqs`, `/privacy`, `/terms` | Public           | Marketing pages | Implemented                                    |
-| `/home`                                                          | `ProtectedRoute` | `Home`          | Placeholder (Phases 2–4 expand into dashboard) |
-| `/admin`                                                         | `AdminRoute`     | `Admin`         | Placeholder (Phase 6)                          |
-| `/profile`                                                       | `ProtectedRoute` | `Profile`       | Planned (Phase 6)                              |
-| `/activity`                                                      | `ProtectedRoute` | `Activity`      | Planned (Phase 6)                              |
-| `/s/:token`                                                      | Public           | `SharedLink`    | Planned (Phase 5)                              |
-| `*`                                                              | Public           | `NotFound`      | Implemented                                    |
+| Path                                                             | Guard            | Component       | Status                            |
+| ---------------------------------------------------------------- | ---------------- | --------------- | --------------------------------- |
+| `/`                                                              | Public           | `Landing`       | Implemented                       |
+| `/login`                                                         | Public           | `Login`         | Implemented                       |
+| `/signup`                                                        | Public           | `Signup`        | Implemented                       |
+| `/settings`                                                      | Public           | `Settings`      | Light and dark appearance         |
+| `/services`, `/about`, `/contact`, `/faqs`, `/privacy`, `/terms` | Public           | Marketing pages | Implemented                       |
+| `/home`                                                          | `ProtectedRoute` | `Home`          | Upload and local transfer preview |
+| `/admin`                                                         | `AdminRoute`     | `Admin`         | Placeholder (Phase 6)             |
+| `/profile`                                                       | `ProtectedRoute` | `Profile`       | Read-only account details         |
+| `/activity`                                                      | `ProtectedRoute` | `Activity`      | Planned (Phase 6)                 |
+| `/s/:token`                                                      | Public           | `SharedLink`    | Planned (Phase 5)                 |
+| `*`                                                              | Public           | `NotFound`      | Implemented                       |
 
 The landing page reuses the Services, About, Contact, and FAQs sections from
 their standalone routes. Landing sections size to their content, with a shared
 responsive gap between sections. The contact form opens a draft in the
 visitor's mail app using the site contact address or the optional public
 `VITE_CONTACT_EMAIL` override.
+
+The shared header uses session state to show either workspace or public links.
+Settings and the public pages use the same layout and session as the workspace.
+Settings has one appearance toggle and shows Sign out under Account for signed-in users.
+The footer keeps public links available in both states. Upload uses two
+viewport-sized panels on desktop and stacks them on narrow screens.
 
 ---
 
@@ -126,10 +132,10 @@ visitor's mail app using the site contact address or the optional public
 
 ## 7. Planned UI Modules by Phase
 
-- **Phase 2:** Upload form component on `Home.jsx` (file picker, client-side size hint, backend error display, resulting SHA-256 copyable display).
+- **Phase 2** — Connect the upload form in `Home.jsx` to the API, show backend errors, and display the returned SHA-256 digest. The file picker and transfer preview keep draft data in page state.
 - **Phase 3:** Owned files table/list on `Home.jsx` (name, size, MIME, upload date, SHA-256, download button, verify-integrity button with status feedback, delete button with confirmation).
 - **Phase 4:** Share modal/dialog per file (recipient email, `view`/`download` permission, optional expiry, current shares list with edit/revoke) and "Shared with me" section with safe preview UX.
 - **Phase 5:** Expiring link section inside the share dialog (`1h`/`24h`/`7d` presets, one-time URL display + copy, revoke) and public `/s/:token` page outside `ProtectedRoute`.
-- **Phase 6:** `Profile` page, `Activity` page (own paginated audit logs), and `Admin` page (user table with role/ban/unban + filterable audit log table).
+- **Phase 6** — Add profile editing, the `Activity` page for paginated audit logs, and the `Admin` tables for user management and audit logs.
 
 See [API_SPECIFICATION.md](./API_SPECIFICATION.md) for all backend endpoints, payloads, errors, and rate limits.

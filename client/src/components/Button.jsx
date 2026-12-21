@@ -1,5 +1,7 @@
+import { Link } from "react-router-dom";
+
 const styles = {
-  base: "inline-flex cursor-pointer items-center justify-center gap-2.5 transition-colors duration-500 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
+  base: "inline-flex cursor-pointer items-center justify-center gap-2.5 transition-colors duration-500 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
   regular: "type-button px-8 py-4",
   compact:
     "min-w-17 px-2.5 py-2 text-sm font-semibold whitespace-nowrap sm:min-w-24 sm:px-5 sm:text-base xl:min-w-28 xl:py-3",
@@ -15,18 +17,21 @@ export default function Button({
   variant = "solid",
   icon,
   href,
+  to,
   onClick,
   type = "button",
   pill = false,
   compact = false,
+  disabled = false,
 }) {
-  const Element = href ? "a" : "button";
+  const Element = to ? Link : href ? "a" : "button";
+  const shape = pill ? "rounded-full" : compact ? "rounded-md" : "rounded-lg";
 
   return (
     <Element
-      {...(href ? { href } : { type })}
+      {...(to ? { to } : href ? { href } : { type, disabled })}
       onClick={onClick}
-      className={`${styles.base} ${compact ? styles.compact : styles.regular} ${pill ? "rounded-full" : "rounded-lg"} ${
+      className={`${styles.base} ${compact ? styles.compact : styles.regular} ${shape} ${
         variant === "plain" ? styles.plain : styles.solid
       }`}
     >

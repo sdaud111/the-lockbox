@@ -2,6 +2,7 @@
   "name": "the-lockbox",
   "private": true,
   "scripts": {
+    "dev": "node scripts/dev.mjs",
     "format": "oxfmt",
     "format:check": "oxfmt --check"
   },

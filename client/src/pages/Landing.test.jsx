@@ -39,7 +39,7 @@ describe("public page navigation", () => {
     const main = within(screen.getByRole("main"));
     expect(
       main.getByRole("link", { name: "Open workspace" }).getAttribute("href"),
-    ).toBe("/home");
+    ).toBe("/login");
     expect(
       main.getByRole("link", { name: "Explore features" }).getAttribute("href"),
     ).toBe("#services");
@@ -58,6 +58,21 @@ describe("public page navigation", () => {
 
     expect(
       screen.getByRole("heading", { name: heading, level: 1 }),
+    ).toBeTruthy();
+  });
+
+  it.each(["/", "/about"])("credits both developers on %s", (path) => {
+    renderRoute(path);
+    const about = within(
+      screen.getByRole("region", { name: "About The Lockbox" }),
+    );
+    const daud = about.getByRole("heading", { name: "Daud Shafi Khan" });
+    const hassan = about.getByRole("heading", { name: "Hassan Shahid" });
+    expect(
+      within(daud.parentElement).getByText("Frontend Developer"),
+    ).toBeTruthy();
+    expect(
+      within(hassan.parentElement).getByText("Backend Developer"),
     ).toBeTruthy();
   });
 
@@ -125,6 +140,7 @@ describe("public page navigation", () => {
     ]) {
       const link = header.getByRole("link", { name });
       expect(link.getAttribute("href")).toBe(href);
+      expect(link.classList.contains("rounded-md")).toBe(true);
       const cta = main.getByRole("link", { name: ctaName });
       for (const motionClass of [
         "transition-colors",
@@ -138,6 +154,23 @@ describe("public page navigation", () => {
     expect(
       header.queryByRole("button", { name: /switch to .* mode/i }),
     ).toBeNull();
+  });
+
+  it("keeps public navigation available in Settings when signed out", async () => {
+    const user = userEvent.setup();
+    renderRoute("/");
+    const settingsLink = screen.getByRole("link", { name: "Settings" });
+    const header = within(settingsLink.closest("header"));
+    await user.click(settingsLink);
+
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
+    expect(
+      header.getByRole("navigation", { name: "Main navigation" }),
+    ).toBeTruthy();
+    expect(header.getByRole("link", { name: "Login" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Upload" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Profile" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
   });
 
   it("shows the hero badge and a single video frame in the transfer workflow", () => {
@@ -169,15 +202,22 @@ describe("public page navigation", () => {
         .getAttribute("aria-current"),
     ).toBe("page");
 
-    const light = screen.getByRole("radio", { name: "Light mode" });
-    const dark = screen.getByRole("radio", { name: "Dark mode" });
-    expect(light.checked).toBe(true);
+    const appearance = within(
+      screen.getByRole("region", { name: "Appearance" }),
+    );
+    const toggle = appearance.getByRole("button", {
+      name: "Switch to dark mode",
+    });
+    expect(appearance.getAllByRole("button")).toEqual([toggle]);
 
-    await user.click(dark);
+    await user.click(toggle);
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(localStorage.getItem("theme")).toBe("dark");
 
-    await user.click(light);
+    expect(
+      appearance.getByRole("button", { name: "Switch to light mode" }),
+    ).toBe(toggle);
+    await user.click(toggle);
     expect(document.documentElement.classList.contains("dark")).toBe(false);
     expect(localStorage.getItem("theme")).toBe("light");
   });

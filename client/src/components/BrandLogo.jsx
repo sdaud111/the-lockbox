@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { siteContent } from "../config/siteContent";
 
 const styles = {
@@ -7,17 +8,14 @@ const styles = {
 };
 
 // Displays a wordmark that stays legible in both color schemes.
-export default function BrandLogo({
-  href = siteContent.homeHref,
-  className = styles.defaultSize,
-}) {
+export default function BrandLogo({ className = styles.defaultSize }) {
   return (
-    <a href={href} className={styles.link}>
+    <Link to={siteContent.homeHref} className={styles.link}>
       <img
         src={siteContent.logo}
         alt={siteContent.homeLabel}
         className={`${styles.image} ${className}`}
       />
-    </a>
+    </Link>
   );
 }

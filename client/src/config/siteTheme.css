@@ -33,6 +33,7 @@
   --site-danger-strong: #f43f5e;
   --site-danger-text: #fecdd3;
   --site-feature-card-height: 18rem;
+  --site-developer-portrait-height: 11rem;
   --site-wordmark-filter: none;
 }
 
@@ -142,4 +143,12 @@
 @utility feature-card {
   @apply rounded-2xl border border-foreground/10 bg-panel/55 p-7 sm:p-9;
   min-height: var(--site-feature-card-height);
+}
+
+@utility workspace-panel {
+  @apply min-w-0 rounded-3xl border border-foreground/10 bg-panel/80 p-5 shadow-lg shadow-overlay/5 sm:p-7;
+}
+
+@utility workspace-input {
+  @apply w-full min-w-0 rounded-xl border border-foreground/15 bg-field/65 px-4 py-2.5 text-base text-foreground placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:opacity-60;
 }
