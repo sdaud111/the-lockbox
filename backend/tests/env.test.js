@@ -111,6 +111,21 @@ describe("loadEnv", () => {
     assert.throws(() => loadEnv({ ...validEnv, PORT: "70000" }), /PORT/);
   });
 
+  it("validates TRUST_PROXY as a non-negative integer hop count and defaults to 0", () => {
+    assert.equal(loadEnv(validEnv).TRUST_PROXY, 0);
+    assert.equal(loadEnv({ ...validEnv, TRUST_PROXY: "" }).TRUST_PROXY, 0);
+    assert.equal(loadEnv({ ...validEnv, TRUST_PROXY: "0" }).TRUST_PROXY, 0);
+    assert.equal(loadEnv({ ...validEnv, TRUST_PROXY: "1" }).TRUST_PROXY, 1);
+    assert.equal(loadEnv({ ...validEnv, TRUST_PROXY: "2" }).TRUST_PROXY, 2);
+
+    for (const invalid of ["true", "false", "-1", "1.5", "abc", "   "]) {
+      assert.throws(
+        () => loadEnv({ ...validEnv, TRUST_PROXY: invalid }),
+        /TRUST_PROXY/,
+      );
+    }
+  });
+
   it("validates SUPABASE_STORAGE_BUCKET and defaults it to secure-files", () => {
     assert.equal(
       loadEnv({ ...validEnv, SUPABASE_STORAGE_BUCKET: " custom-bucket " })
@@ -146,10 +161,16 @@ describe("loadEnv", () => {
 
   it("requires https origins in production", () => {
     assert.throws(
-      () => loadEnv({ ...validEnv, NODE_ENV: "production" }),
+      () =>
+        loadEnv({
+          ...validEnv,
+          NODE_ENV: "production",
+          SUPABASE_URL: "http://127.0.0.1:54321",
+        }),
       (err) => {
         assert.match(err.message, /BETTER_AUTH_URL must use https/);
         assert.match(err.message, /CLIENT_URL must use https/);
+        assert.match(err.message, /SUPABASE_URL must use https/);
         return true;
       },
     );
@@ -159,8 +180,10 @@ describe("loadEnv", () => {
       NODE_ENV: "production",
       BETTER_AUTH_URL: "https://api.example.com",
       CLIENT_URL: "https://app.example.com",
+      SUPABASE_URL: "https://project.supabase.co",
     });
     assert.equal(config.CLIENT_URL, "https://app.example.com");
+    assert.equal(config.SUPABASE_URL, "https://project.supabase.co");
   });
 });
 

@@ -81,6 +81,45 @@ describe("authenticate", () => {
     assert.equal(headers.get("cookie"), "better-auth.session_token=abc123");
   });
 
+  it("returns 403 for a permanently banned user without calling the handler", async () => {
+    mockSession(sessionFor({ ...regularUser, banned: true, banExpires: null }));
+
+    const res = await request(app).get("/protected");
+
+    assert.equal(res.status, 403);
+    assert.deepEqual(res.body, { error: "Account is banned" });
+    assert.equal(handler.mock.callCount(), 0);
+  });
+
+  it("returns 403 for a user with a future ban expiration", async () => {
+    const futureExpiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    mockSession(
+      sessionFor({ ...regularUser, banned: true, banExpires: futureExpiry }),
+    );
+
+    const res = await request(app).get("/protected");
+
+    assert.equal(res.status, 403);
+    assert.deepEqual(res.body, { error: "Account is banned" });
+    assert.equal(handler.mock.callCount(), 0);
+  });
+
+  it("allows a user whose ban has expired", async () => {
+    const pastExpiry = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const expiredBanUser = {
+      ...regularUser,
+      banned: true,
+      banExpires: pastExpiry,
+    };
+    mockSession(sessionFor(expiredBanUser));
+
+    const res = await request(app).get("/protected");
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.user, expiredBanUser);
+    assert.equal(handler.mock.callCount(), 1);
+  });
+
   it("fails closed with a 500 when the session lookup throws", async () => {
     mock.method(auth.api, "getSession", async () => {
       throw new Error("database unavailable");
@@ -128,6 +167,45 @@ describe("authenticateAdmin", () => {
 
     assert.equal(res.status, 403);
     assert.equal(handler.mock.callCount(), 0);
+  });
+
+  it("returns 403 for a permanently banned admin without calling the handler", async () => {
+    mockSession(sessionFor({ ...adminUser, banned: true, banExpires: null }));
+
+    const res = await request(app).get("/protected");
+
+    assert.equal(res.status, 403);
+    assert.deepEqual(res.body, { error: "Account is banned" });
+    assert.equal(handler.mock.callCount(), 0);
+  });
+
+  it("returns 403 for an admin with a future ban expiration", async () => {
+    const futureExpiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    mockSession(
+      sessionFor({ ...adminUser, banned: true, banExpires: futureExpiry }),
+    );
+
+    const res = await request(app).get("/protected");
+
+    assert.equal(res.status, 403);
+    assert.deepEqual(res.body, { error: "Account is banned" });
+    assert.equal(handler.mock.callCount(), 0);
+  });
+
+  it("allows an admin whose ban has expired", async () => {
+    const pastExpiry = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const expiredBanAdmin = {
+      ...adminUser,
+      banned: true,
+      banExpires: pastExpiry,
+    };
+    mockSession(sessionFor(expiredBanAdmin));
+
+    const res = await request(app).get("/protected");
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.user, expiredBanAdmin);
+    assert.equal(handler.mock.callCount(), 1);
   });
 
   it("calls the route and attaches the admin user when role is admin", async () => {

@@ -148,4 +148,14 @@ describe("auth rate limiting", () => {
 
     assert.ok(res.headers["ratelimit-policy"]);
   });
+
+  it("sets Cache-Control: no-store on app API routes", async () => {
+    const res = await request(app).get("/api/does-not-exist");
+
+    assert.equal(res.headers["cache-control"], "no-store");
+  });
+
+  it("leaves trust proxy disabled when TRUST_PROXY defaults to 0", () => {
+    assert.equal(app.get("trust proxy"), false);
+  });
 });

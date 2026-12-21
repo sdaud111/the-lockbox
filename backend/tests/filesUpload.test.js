@@ -216,4 +216,41 @@ describe("POST /api/files", () => {
     assert.deepEqual(deleteCalls, putCalls);
     assert.equal(consoleError.mock.callCount(), 1);
   });
+
+  it("returns 400 and logs FILE_UPLOAD_REJECTED for an oversized non-file field", async () => {
+    mockSession();
+    const { insertedAudits } = mockDbInsert();
+    const put = mock.method(storageService, "putObject", async () => {});
+
+    const res = await request(app)
+      .post("/api/files")
+      .field("note", "x".repeat(1025))
+      .attach("file", PDF_BYTES, "report.pdf");
+
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, { error: "Invalid file upload" });
+    assert.equal(put.mock.callCount(), 0);
+    assert.equal(insertedAudits.length, 1);
+    assert.equal(insertedAudits[0].action, "FILE_UPLOAD_REJECTED");
+    assert.equal(insertedAudits[0].details.reason, "LIMIT_FIELD_VALUE");
+  });
+
+  it("returns 400 and logs FILE_UPLOAD_REJECTED for too many non-file fields", async () => {
+    mockSession();
+    const { insertedAudits } = mockDbInsert();
+    const put = mock.method(storageService, "putObject", async () => {});
+
+    const req = request(app).post("/api/files");
+    for (let i = 1; i <= 6; i++) {
+      req.field(`field${i}`, "value");
+    }
+    const res = await req.attach("file", PDF_BYTES, "report.pdf");
+
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, { error: "Invalid file upload" });
+    assert.equal(put.mock.callCount(), 0);
+    assert.equal(insertedAudits.length, 1);
+    assert.equal(insertedAudits[0].action, "FILE_UPLOAD_REJECTED");
+    assert.equal(insertedAudits[0].details.reason, "LIMIT_FIELD_COUNT");
+  });
 });
