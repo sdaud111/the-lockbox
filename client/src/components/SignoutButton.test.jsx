@@ -9,11 +9,12 @@ vi.mock("../../lib/auth-client", () => ({
   authClient: { signOut: vi.fn() },
 }));
 
-function renderOnHome() {
+// Mounts the sign-out action on the Settings route.
+function renderInSettings() {
   return render(
-    <MemoryRouter initialEntries={["/home"]}>
+    <MemoryRouter initialEntries={["/settings"]}>
       <Routes>
-        <Route path="/home" element={<SignoutButton />} />
+        <Route path="/settings" element={<SignoutButton />} />
         <Route path="/login" element={<p>Login page</p>} />
       </Routes>
     </MemoryRouter>,
@@ -26,7 +27,7 @@ describe("SignoutButton", () => {
       fetchOptions.onSuccess();
     });
     const user = userEvent.setup();
-    renderOnHome();
+    renderInSettings();
 
     await user.click(screen.getByRole("button", { name: "Sign out" }));
 
@@ -37,7 +38,7 @@ describe("SignoutButton", () => {
   it("stays on the page when sign-out does not succeed", async () => {
     authClient.signOut.mockResolvedValue({ error: { message: "failed" } });
     const user = userEvent.setup();
-    renderOnHome();
+    renderInSettings();
 
     await user.click(screen.getByRole("button", { name: "Sign out" }));
 

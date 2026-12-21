@@ -37,7 +37,7 @@ export const siteContent = {
     description:
       siteName +
       " is built for sending sensitive files, controlling who can access them, and following transfers from upload to receipt.",
-    workspace: { label: "Open workspace", href: "/home" },
+    workspace: { label: "Open workspace", href: "/home", loginHref: "/login" },
     features: { label: "Explore features", href: "#services" },
     verification: {
       caption: "Example verification record",
@@ -51,24 +51,16 @@ export const siteContent = {
     description:
       siteName +
       " is a university information security project built around a practical question: how can people stay in control of a sensitive file after they share it?",
-    principles: [
+    developers: [
       {
-        title: "Private storage",
-        icon: FiLock,
-        description:
-          "Files are encrypted on the server before storage. The browser never handles the storage encryption keys.",
+        name: "Daud Shafi Khan",
+        initials: "DK",
+        role: "Frontend Developer",
       },
       {
-        title: "Owner control",
-        icon: FiUsers,
-        description:
-          "We’re designing sharing around the file owner’s choices about who gets access, what they can do, and when access ends.",
-      },
-      {
-        title: "Accountability",
-        icon: FiActivity,
-        description:
-          "The backend records sign-ins and uploads. The planned activity view will give users visibility into their own file activity.",
+        name: "Hassan Shahid",
+        initials: "HS",
+        role: "Backend Developer",
       },
     ],
   },
@@ -207,15 +199,73 @@ export const siteContent = {
     heading: "Settings",
     href: "/settings",
     appearance: "Appearance",
-    appearanceNote: "Choose how The Lockbox looks on this device.",
-    options: [
-      { label: "Light mode", value: "light", icon: FiSun },
-      { label: "Dark mode", value: "dark", icon: FiMoon },
-    ],
+    appearanceNote: "Your theme is saved on this device.",
+    lightMode: { label: "Switch to light mode", icon: FiSun },
+    darkMode: { label: "Switch to dark mode", icon: FiMoon },
+    account: "Account",
   },
   workspace: {
-    heading: "Home",
-    description: "Your secure file-sharing workspace will appear here.",
+    navigationLabel: "Workspace navigation",
+    breadcrumbLabel: "Breadcrumb",
+    uploadLabel: "Upload",
+    description:
+      "Choose a file and review how recipients will be able to access it.",
+    picker: {
+      heading: "Select a file",
+      dropLabel: "Drag a file here",
+      guidance:
+        "One document, spreadsheet, presentation, image, or text file up to 10 MB.",
+      chooseLabel: "Browse files",
+      replaceLabel: "Replace file",
+      removeLabel: "Remove file",
+      oneFile: "Choose one file at a time.",
+      empty: "Choose a file that contains data.",
+      tooLarge: "Choose a file that is 10 MB or smaller.",
+      unsupported:
+        "Choose a supported document, spreadsheet, presentation, image, or text file.",
+    },
+    details: {
+      heading: "File details",
+      size: "Size",
+      type: "File type",
+      emptyMetadata: "—",
+      filename: "File name",
+      filenamePlaceholder: "Choose a file first",
+      filenameError:
+        "Enter a valid file name without slashes or control characters.",
+      encryption: "Encryption",
+      encryptionOption: "AES-256-GCM",
+      encryptionNote: "The server applies this encryption during upload.",
+      access: "Who can access it",
+      accessOptions: [
+        { value: "private", label: "Only me" },
+        { value: "person", label: "Specific recipient" },
+        { value: "link", label: "Anyone with the link" },
+      ],
+      recipient: "Recipient email",
+      recipientPlaceholder: "recipient@example.com",
+      permissions: "Permission",
+      permissionOptions: [
+        { value: "view", label: "View only" },
+        { value: "download", label: "View and download" },
+      ],
+      expiry: "Access expires after",
+      noExpiry: "No expiry",
+      expiryOptions: [
+        { value: "1h", label: "1 hour" },
+        { value: "24h", label: "24 hours" },
+        { value: "7d", label: "7 days" },
+      ],
+    },
+    preview: {
+      action: "Preview transfer",
+      heading: "Transfer preview",
+      description: "This preview keeps the file on your device.",
+    },
+  },
+  profile: {
+    heading: "Profile",
+    description: "Account details for your Lockbox workspace.",
   },
   admin: {
     heading: "Admin",
@@ -269,6 +319,11 @@ export const navigationItems = [
   },
 ];
 
+export const workspaceLinks = [
+  { id: "upload", label: siteContent.workspace.uploadLabel, href: "/home" },
+  { id: "profile", label: siteContent.profile.heading, href: "/profile" },
+];
+
 export const authLinks = [
   {
     label: signupLabel,
@@ -297,32 +352,35 @@ export const legalLinks = [
   },
 ];
 
-export const footerGroups = [
-  {
-    heading: "Quick Links",
-    links: navigationItems.map((item) => ({
-      label: item.footerLabel,
-      href: item.href,
-    })),
-  },
-  {
-    heading: "Resources & Support",
-    links: [
-      ...authLinks.map((item) => ({
+// Keeps public links in the footer and shows account links for the current session.
+export function getFooterGroups(accountLinks) {
+  return [
+    {
+      heading: "Quick Links",
+      links: navigationItems.map((item) => ({
         label: item.footerLabel,
         href: item.href,
       })),
-      {
-        label: "Help & Support",
-        href: "/contact",
-      },
-      ...legalLinks.map((item) => ({
-        label: item.footerLabel,
-        href: item.href,
-      })),
-    ],
-  },
-];
+    },
+    {
+      heading: "Resources & Support",
+      links: [
+        ...accountLinks.map((item) => ({
+          label: item.footerLabel ?? item.label,
+          href: item.href,
+        })),
+        {
+          label: "Help & Support",
+          href: "/contact",
+        },
+        ...legalLinks.map((item) => ({
+          label: item.footerLabel,
+          href: item.href,
+        })),
+      ],
+    },
+  ];
+}
 
 export const socialPlatforms = [
   {

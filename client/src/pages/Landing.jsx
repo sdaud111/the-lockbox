@@ -5,6 +5,7 @@ import Button from "../components/Button";
 import BinaryBackground from "../components/BinaryBackground";
 import VerificationBadge from "../components/VerificationBadge";
 import { navigationItems, siteContent } from "../config/siteContent";
+import { useAuth } from "../context/useAuth";
 import { ServicesContent } from "./Services";
 import { AboutContent } from "./About";
 import { ContactContent } from "./Contact";
@@ -25,6 +26,8 @@ const styles = {
 
 // Renders the landing hero and the sections linked from the main navigation.
 export default function Landing() {
+  const { user } = useAuth();
+
   return (
     <div className={styles.page}>
       <BinaryBackground spacing={20} radius={200} />
@@ -50,7 +53,10 @@ export default function Landing() {
           </div>
 
           <div className={styles.buttons}>
-            <Button icon={<PiFolderLockDuotone />} href={hero.workspace.href}>
+            <Button
+              icon={<PiFolderLockDuotone />}
+              to={user ? hero.workspace.href : hero.workspace.loginHref}
+            >
               {hero.workspace.label}
             </Button>
 

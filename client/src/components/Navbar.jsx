@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { FiSettings } from "react-icons/fi";
-import { useLocation } from "react-router-dom";
+import { Link, matchPath, useLocation } from "react-router-dom";
 
 import BrandLogo from "./BrandLogo";
 import Button from "./Button";
 import UnderlineLink from "./UnderlineLink";
-import { navigationItems, authLinks, siteContent } from "../config/siteContent";
-import SignoutButton from "./SignoutButton";
+import {
+  navigationItems,
+  authLinks,
+  siteContent,
+  workspaceLinks,
+} from "../config/siteContent";
 import { useAuth } from "../context/useAuth";
 
 const styles = {
@@ -28,12 +32,13 @@ const styles = {
 // Displays section links and the available account actions.
 export default function Navbar() {
   const { pathname } = useLocation();
-  const isLandingPage = pathname === "/";
   const [activeSection, setActiveSection] = useState("home");
   const { user, isPending } = useAuth();
+  const links = user ? workspaceLinks : navigationItems;
+  const usesSectionLinks = !isPending && !user && pathname === "/";
 
   useEffect(() => {
-    if (!isLandingPage) return;
+    if (!usesSectionLinks) return;
 
     // Highlights the last landing section to reach the header.
     function updateActiveSection() {
@@ -61,33 +66,42 @@ export default function Navbar() {
       window.removeEventListener("scroll", updateActiveSection);
       window.removeEventListener("resize", updateActiveSection);
     };
-  }, [isLandingPage]);
+  }, [usesSectionLinks]);
 
   return (
     <header className={styles.header}>
-      <BrandLogo href="/" className={styles.logo} />
+      <BrandLogo className={styles.logo} />
 
-      <nav
-        aria-label={siteContent.mainNavigationLabel}
-        className={styles.navigation}
-      >
-        {navigationItems.map((item) => (
-          <UnderlineLink
-            key={item.id}
-            label={item.label}
-            href={isLandingPage ? `#${item.id}` : item.href}
-            active={
-              isLandingPage ? activeSection === item.id : pathname === item.href
-            }
-            variant="menu"
-            textClassName={styles.menuText}
-          />
-        ))}
-      </nav>
+      {(!isPending || user) && (
+        <nav
+          aria-label={
+            user
+              ? siteContent.workspace.navigationLabel
+              : siteContent.mainNavigationLabel
+          }
+          className={styles.navigation}
+        >
+          {links.map((item) => (
+            <UnderlineLink
+              key={item.id}
+              label={item.label}
+              href={usesSectionLinks ? `#${item.id}` : item.href}
+              route={!usesSectionLinks}
+              active={
+                usesSectionLinks
+                  ? activeSection === item.id
+                  : Boolean(matchPath(item.href, pathname))
+              }
+              variant="menu"
+              textClassName={styles.menuText}
+            />
+          ))}
+        </nav>
+      )}
 
       <div className={styles.actions}>
-        <a
-          href={siteContent.settings.href}
+        <Link
+          to={siteContent.settings.href}
           aria-label={siteContent.settings.heading}
           title={siteContent.settings.heading}
           aria-current={
@@ -96,26 +110,22 @@ export default function Navbar() {
           className={`${styles.settingsLink} ${styles.plain} aria-[current=page]:bg-brand aria-[current=page]:text-on-brand`}
         >
           <FiSettings aria-hidden="true" />
-        </a>
+        </Link>
 
-        {!isPending &&
-          (user ? (
-            <SignoutButton />
-          ) : (
-            <div className={styles.authContainer}>
-              {authLinks.map((item) => (
-                <Button
-                  key={item.href}
-                  href={item.href}
-                  variant={item.variant}
-                  compact
-                  pill
-                >
-                  {item.label}
-                </Button>
-              ))}
-            </div>
-          ))}
+        {!user && !isPending && (
+          <div className={styles.authContainer}>
+            {authLinks.map((item) => (
+              <Button
+                key={item.href}
+                to={item.href}
+                variant={item.variant}
+                compact
+              >
+                {item.label}
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
     </header>
   );

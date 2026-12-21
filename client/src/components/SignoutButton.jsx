@@ -1,11 +1,13 @@
 import { useNavigate } from "react-router-dom";
 import { authClient } from "../../lib/auth-client";
 import { siteContent } from "../config/siteContent";
+import Button from "./Button";
 
 // Signs out and returns to the login page.
 function SignoutButton() {
   const navigate = useNavigate();
 
+  // Redirects after the server accepts the sign-out request.
   async function handleClick() {
     await authClient.signOut({
       fetchOptions: {
@@ -17,12 +19,9 @@ function SignoutButton() {
   }
 
   return (
-    <button
-      onClick={handleClick}
-      className="px-4 py-2 rounded-md cursor-pointer border-foreground border"
-    >
+    <Button onClick={handleClick} variant="plain" compact>
       {siteContent.auth.signout}
-    </button>
+    </Button>
   );
 }
 

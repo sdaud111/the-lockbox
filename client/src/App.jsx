@@ -6,6 +6,7 @@ import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Home from "./pages/Home";
+import Profile from "./pages/Profile";
 import Admin from "./pages/Admin";
 import Services from "./pages/Services";
 import About from "./pages/About";
@@ -34,6 +35,7 @@ export default function App() {
 
         <Route element={<ProtectedRoute />}>
           <Route path="home" element={<Home />} />
+          <Route path="profile" element={<Profile />} />
         </Route>
 
         <Route element={<AdminRoute />}>

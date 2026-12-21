@@ -6,9 +6,13 @@ const styles = {
   header: "mx-auto mb-8 max-w-2xl text-center sm:mb-10",
   heading: "type-page-title",
   description: "mt-4 type-section-copy",
-  grid: "grid gap-5 md:grid-cols-3",
-  card: "feature-card transition-colors hover:border-accent/40",
-  icon: "mb-6 inline-flex rounded-lg border border-accent/25 bg-accent/10 p-3 text-2xl text-accent",
+  grid: "mx-auto grid max-w-3xl gap-5 sm:grid-cols-2 sm:gap-7",
+  card: "feature-card group text-center transition-colors hover:border-accent/40",
+  portrait:
+    "relative grid min-h-(--site-developer-portrait-height) place-items-center overflow-hidden rounded-xl border border-accent/15 bg-field/70",
+  ring: "pointer-events-none absolute size-27 rounded-full border border-dashed border-accent/35 motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-110",
+  initials:
+    "grid size-19 place-items-center rounded-full border border-accent/25 bg-accent/10 text-2xl font-semibold text-accent",
 };
 
 // Explains the Lockbox project and its approach to file sharing.
@@ -30,17 +34,16 @@ export function AboutContent({ embedded = false }) {
       </header>
 
       <ul className={styles.grid}>
-        {siteContent.about.principles.map(
-          ({ title, icon: Icon, description }) => (
-            <li key={title} className={styles.card}>
-              <span className={styles.icon}>
-                <Icon aria-hidden="true" />
-              </span>
-              <CardHeading className="type-card-title">{title}</CardHeading>
-              <p className="type-card-copy mt-3">{description}</p>
-            </li>
-          ),
-        )}
+        {siteContent.about.developers.map(({ name, initials, role }) => (
+          <li key={name} className={styles.card}>
+            <div aria-hidden="true" className={styles.portrait}>
+              <span className={styles.ring} />
+              <span className={styles.initials}>{initials}</span>
+            </div>
+            <CardHeading className="type-card-title mt-6">{name}</CardHeading>
+            <p className="mt-2 font-medium text-accent">{role}</p>
+          </li>
+        ))}
       </ul>
     </section>
   );

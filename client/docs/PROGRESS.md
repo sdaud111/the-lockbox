@@ -2,7 +2,7 @@
 
 Checkbox tracker for the **frontend** (`client/`). Synchronized with [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) and [REQUIREMENTS.md](./REQUIREMENTS.md).
 
-**Overall Frontend Status:** Phases **T** and **0** are complete. Phase **1** was backend-only. Phases **2–7** remain pending (backend `POST /api/files` is ready for Phase 2 UI work).
+Phases **T** and **0** are complete. Phase **1** was backend-only. The protected workspace has a local transfer preview and a read-only profile. Phases **2–7** still have work pending.
 
 ---
 
@@ -13,11 +13,11 @@ Checkbox tracker for the **frontend** (`client/`). Synchronized with [IMPLEMENTA
 | T     | Tooling (Vitest, RTL, ESLint, root Oxfmt)     | ✅ Complete     | Test harness, `useAuth.js` split, initial route/auth/theme tests     |
 | 0     | Auth redirects & `VITE_API_URL` env           | ✅ Complete     | `Login`, `Signup`, `GoogleLoginButton`, `lib/env.js`                 |
 | 1     | Audit logging foundation                      | ➖ Backend Only | No frontend changes required                                         |
-| 2     | File upload UI (FR-04)                        | ⬜ Pending      | Backend `POST /api/files` is ready; upload form on `Home` pending    |
+| 2     | File upload UI (FR-04)                        | 🟡 Partial      | Local transfer preview on `Home`. API integration pending            |
 | 3     | File dashboard & verify integrity (FR-06/11)  | ⬜ Pending      | List, download, delete confirmation, verify button on `Home`         |
 | 4     | Share dialog & "Shared with me" (FR-07/08/10) | ⬜ Pending      | Share management modal, permissions, safe preview UX                 |
 | 5     | Share links UI & `/s/:token` page (FR-09/10)  | ⬜ Pending      | Presets, one-time copy URL, revoke, public link page                 |
-| 6     | Profile, Activity & Admin pages (FR-03/12/13) | ⬜ Pending      | `/profile`, `/activity`, full `/admin` user & audit log UI           |
+| 6     | Profile, Activity & Admin pages (FR-03/12/13) | 🟡 Partial      | Read-only `/profile`. Profile editing, activity, and admin pending   |
 | 7     | Cleanup & final verification                  | ⬜ Pending      | Remove duplicate `react-router`, lint/test/build/manual verification |
 
 ---
@@ -26,8 +26,8 @@ Checkbox tracker for the **frontend** (`client/`). Synchronized with [IMPLEMENTA
 
 - [x] **FR-01: User Registration and Authentication** — `Login.jsx`, `Signup.jsx`, and `GoogleLoginButton.jsx` implemented and tested.
 - [x] **FR-02: Session Management** — `AuthContext`, `useAuth()`, `ProtectedRoute`, `AdminRoute`, and `SignoutButton` implemented and tested.
-- [ ] **FR-03: User Profile Management** — `/profile` page (`updateUser`, `changePassword`) pending (Phase 6).
-- [ ] **FR-04: File Upload** — Upload form on `Home.jsx` using `api.post("/files", formData)` pending (Phase 2).
+- [ ] **FR-03: User Profile Management** — `/profile` shows account details. Editing and password changes are pending (Phase 6).
+- [ ] **FR-04: File Upload** — `Home.jsx` previews a transfer locally. Connecting the form to `api.post("/files", formData)` is pending (Phase 2).
 - [x] **FR-05: Secure File Storage (Client Boundary)** — No direct Supabase Storage access or keys in client code; all file operations route through backend `/api/*`.
 - [ ] **FR-06: File Management** — File list, download, and delete confirmation UI on `Home.jsx` pending (Phase 3).
 - [ ] **FR-07: File Sharing** — Share dialog and "Shared with me" section pending (Phase 4).
@@ -71,9 +71,10 @@ Checkbox tracker for the **frontend** (`client/`). Synchronized with [IMPLEMENTA
 
 - No frontend tasks in this phase.
 
-### Phase 2: File Upload UI ⬜ Pending
+### Phase 2: File Upload UI 🟡 Partial
 
-- [ ] Build upload form component on `Home.jsx` using `api.post("/files", formData)`
+- [x] Build the local file picker, validation, and transfer preview on `Home.jsx`
+- [ ] Connect the upload form to `api.post("/files", formData)`
 - [ ] Show validation/error messages (`400`, `401`, `413`, `429`, `500`)
 - [ ] Display returned `sha256` digest on successful upload
 - [ ] Add Vitest + RTL tests and verify live upload against backend
@@ -100,9 +101,10 @@ Checkbox tracker for the **frontend** (`client/`). Synchronized with [IMPLEMENTA
 - [ ] Handle `404` (invalid/expired/revoked) and `429` (rate limit) states
 - [ ] Add Vitest + RTL tests
 
-### Phase 6: Profile, Activity and Admin Pages ⬜ Pending
+### Phase 6: Profile, Activity and Admin Pages 🟡 Partial
 
-- [ ] `/profile` page (`authClient.updateUser`, `authClient.changePassword`)
+- [x] Display signed-in account details on the protected `/profile` page
+- [ ] Add profile editing and password changes (`authClient.updateUser`, `authClient.changePassword`)
 - [ ] `/activity` page (paginated own audit events)
 - [ ] `/admin` page (user table with role/ban/unban + filterable audit log table)
 - [ ] Add nav links in `src/config/siteContent.js` / `Navbar.jsx`
