@@ -158,11 +158,11 @@ export const files = pgTable(
     originalName: text("original_name").notNull(),
     mimeType: text("mime_type").notNull(),
     sizeBytes: integer("size_bytes").notNull(),
-    // Opaque "<ownerId>/<fileId>" path in private Supabase Storage; never PII.
+    // Opaque "<ownerId>/<fileId>.enc" path in private Supabase Storage; never PII.
     storagePath: text("storage_path").notNull().unique(),
     // SHA-256 hex digest of plaintext bytes for integrity verification (FR-11).
     sha256: char("sha256", { length: 64 }).notNull(),
-    // Encryption-ready metadata (nullable until AES-256-GCM is enabled).
+    // AES-256-GCM envelope encryption metadata.
     isEncrypted: boolean("is_encrypted").default(false).notNull(),
     iv: text("iv"),
     authTag: text("auth_tag"),

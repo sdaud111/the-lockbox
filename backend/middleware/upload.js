@@ -7,6 +7,9 @@ const parseSingleFile = multer({
   limits: {
     fileSize: MAX_UPLOAD_SIZE_BYTES,
     files: 1,
+    fields: 5,
+    fieldSize: 1024,
+    parts: 6,
   },
 }).single("file");
 

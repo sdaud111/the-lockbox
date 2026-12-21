@@ -1,4 +1,4 @@
-import { CLIENT_URL } from "./config/env.js";
+import { CLIENT_URL, env } from "./config/env.js";
 import express from "express";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./auth.js";
@@ -18,6 +18,12 @@ import auditRouter from "./routes/audit.routes.js";
 import adminRouter from "./routes/admin.routes.js";
 
 const app = express();
+
+// Trust a fixed number of reverse-proxy hops when configured so req.ip
+// reflects the real client IP for rate limiters, Better Auth, and audits.
+if (env.TRUST_PROXY > 0) {
+  app.set("trust proxy", env.TRUST_PROXY);
+}
 
 // Order matters:
 // 1. helmet: security headers on every response, including errors and 429s.
@@ -44,10 +50,16 @@ app.all("/api/auth/{*any}", toNodeHandler(auth));
 
 app.use("/api", createApiLimiter());
 
+// Prevent browsers and proxies from caching private app API responses.
+app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+
 // Mount body-parsing middleware after the Better Auth handler.
 app.use(express.json({ limit: "100kb" }));
 
-// App routers go here (Phase 1+).
+// Application API routers.
 app.use("/api/files", filesRouter);
 app.use("/api/shares", sharesRouter);
 app.use("/api/links", linksRouter);

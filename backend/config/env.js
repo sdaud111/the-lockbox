@@ -105,6 +105,22 @@ function readEncryptionKey(env) {
   return value;
 }
 
+// Reads a non-negative integer proxy hop count (rejects boolean/permissive values).
+function readTrustProxy(env) {
+  const raw = env.TRUST_PROXY;
+  if (raw === undefined || raw === "") {
+    return 0;
+  }
+  const trimmed = String(raw).trim();
+  const hops = /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
+  if (!Number.isSafeInteger(hops) || hops < 0) {
+    throw new Error(
+      `TRUST_PROXY must be a non-negative integer hop count (e.g. 0 or 1), got "${raw}"`,
+    );
+  }
+  return hops;
+}
+
 // In production, cookies and credentials must only travel over TLS.
 function requireHttpsInProduction(name, origin, isProduction) {
   if (isProduction && origin && !origin.startsWith("https://")) {
@@ -128,6 +144,7 @@ export function loadEnv(env = process.env) {
   const config = {
     NODE_ENV: env.NODE_ENV || "development",
     PORT: check(() => readPort(env)),
+    TRUST_PROXY: check(() => readTrustProxy(env)),
     DATABASE_URL: check(() => readDatabaseUrl(env)),
     BETTER_AUTH_SECRET: check(() => readSecret(env)),
     // Backend origin: Better Auth's baseURL (OAuth callbacks, cookies).
@@ -153,6 +170,9 @@ export function loadEnv(env = process.env) {
   );
   check(() =>
     requireHttpsInProduction("CLIENT_URL", config.CLIENT_URL, isProduction),
+  );
+  check(() =>
+    requireHttpsInProduction("SUPABASE_URL", config.SUPABASE_URL, isProduction),
   );
 
   if (errors.length > 0) {
