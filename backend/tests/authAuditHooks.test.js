@@ -298,6 +298,259 @@ describe("handleAuthAfterHook", () => {
     assert.equal(rows[0].success, true);
   });
 
+  it("logs ADMIN_ROLE_CHANGE on successful set-role with string role", async () => {
+    const { rows } = mockInsert();
+
+    await handleAuthAfterHook(
+      makeCtx({
+        path: "/admin/set-role",
+        body: { userId: "target-1", role: "admin" },
+        session: {
+          user: { id: "admin-1", role: "admin" },
+          session: { id: "sess-admin" },
+        },
+        returned: { user: { id: "target-1", role: "admin" } },
+      }),
+    );
+
+    assert.equal(rows.length, 1);
+    assert.deepEqual(rows[0], {
+      actorUserId: "admin-1",
+      action: "ADMIN_ROLE_CHANGE",
+      resourceType: "user",
+      resourceId: "target-1",
+      success: true,
+      ipAddress: "203.0.113.10",
+      userAgent: "LockboxTest/1.0",
+      details: { targetUserId: "target-1", role: "admin" },
+    });
+  });
+
+  it("logs ADMIN_ROLE_CHANGE joining array roles from request body", async () => {
+    const { rows } = mockInsert();
+
+    await handleAuthAfterHook(
+      makeCtx({
+        path: "/admin/set-role",
+        body: { userId: "target-2", role: ["admin", "user"] },
+        session: {
+          user: { id: "admin-1", role: "admin" },
+          session: { id: "sess-admin" },
+        },
+        returned: { user: { id: "target-2" } },
+      }),
+    );
+
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].action, "ADMIN_ROLE_CHANGE");
+    assert.equal(rows[0].resourceId, "target-2");
+    assert.equal(rows[0].success, true);
+    assert.deepEqual(rows[0].details, {
+      targetUserId: "target-2",
+      role: "admin,user",
+    });
+  });
+
+  it("logs ADMIN_ROLE_CHANGE failure for FORBIDDEN and UNAUTHORIZED responses", async () => {
+    const { rows } = mockInsert();
+    const forbiddenErr = new APIError("FORBIDDEN", {
+      code: "YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE",
+      message: "Forbidden",
+    });
+    const unauthorizedErr = new APIError("UNAUTHORIZED", {
+      code: "UNAUTHORIZED",
+      message: "Unauthorized",
+    });
+
+    await handleAuthAfterHook(
+      makeCtx({
+        path: "/admin/set-role",
+        body: { userId: "target-1", role: "admin" },
+        session: {
+          user: { id: "user-1", role: "user" },
+          session: { id: "sess-user" },
+        },
+        returned: forbiddenErr,
+      }),
+    );
+
+    await handleAuthAfterHook(
+      makeCtx({
+        path: "/admin/set-role",
+        body: { userId: "target-1", role: "admin" },
+        session: null,
+        returned: unauthorizedErr,
+      }),
+    );
+
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0].action, "ADMIN_ROLE_CHANGE");
+    assert.equal(rows[0].actorUserId, "user-1");
+    assert.equal(rows[0].success, false);
+    assert.deepEqual(rows[0].details, {
+      targetUserId: "target-1",
+      role: "admin",
+      code: "YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE",
+    });
+
+    assert.equal(rows[1].action, "ADMIN_ROLE_CHANGE");
+    assert.equal(rows[1].actorUserId, null);
+    assert.equal(rows[1].success, false);
+    assert.deepEqual(rows[1].details, {
+      targetUserId: "target-1",
+      role: "admin",
+      code: "UNAUTHORIZED",
+    });
+  });
+
+  it("logs ADMIN_BAN_USER with operation ban and metadata on successful ban-user", async () => {
+    const { rows } = mockInsert();
+    const banExpires = new Date("2027-01-01T00:00:00.000Z");
+
+    await handleAuthAfterHook(
+      makeCtx({
+        path: "/admin/ban-user",
+        body: {
+          userId: "target-3",
+          banReason: "Abusive behavior",
+          banExpiresIn: 3600,
+        },
+        session: {
+          user: { id: "admin-1", role: "admin" },
+          session: { id: "sess-admin" },
+        },
+        returned: {
+          user: {
+            id: "target-3",
+            banReason: "Abusive behavior",
+            banExpires,
+          },
+        },
+      }),
+    );
+
+    assert.equal(rows.length, 1);
+    assert.deepEqual(rows[0], {
+      actorUserId: "admin-1",
+      action: "ADMIN_BAN_USER",
+      resourceType: "user",
+      resourceId: "target-3",
+      success: true,
+      ipAddress: "203.0.113.10",
+      userAgent: "LockboxTest/1.0",
+      details: {
+        operation: "ban",
+        targetUserId: "target-3",
+        banReason: "Abusive behavior",
+        banExpires: "2027-01-01T00:00:00.000Z",
+        banExpiresIn: 3600,
+      },
+    });
+  });
+
+  it("logs ADMIN_BAN_USER failure on self-ban error", async () => {
+    const { rows } = mockInsert();
+    const err = new APIError("BAD_REQUEST", {
+      code: "YOU_CANNOT_BAN_YOURSELF",
+      message: "You cannot ban yourself",
+    });
+
+    await handleAuthAfterHook(
+      makeCtx({
+        path: "/admin/ban-user",
+        body: { userId: "admin-1", banReason: "oops" },
+        session: {
+          user: { id: "admin-1", role: "admin" },
+          session: { id: "sess-admin" },
+        },
+        returned: err,
+      }),
+    );
+
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].action, "ADMIN_BAN_USER");
+    assert.equal(rows[0].actorUserId, "admin-1");
+    assert.equal(rows[0].resourceId, "admin-1");
+    assert.equal(rows[0].success, false);
+    assert.deepEqual(rows[0].details, {
+      operation: "ban",
+      targetUserId: "admin-1",
+      banReason: "oops",
+      code: "YOU_CANNOT_BAN_YOURSELF",
+    });
+  });
+
+  it("logs ADMIN_BAN_USER with operation unban on success and failure", async () => {
+    const { rows } = mockInsert();
+    const notFoundErr = new APIError("NOT_FOUND", {
+      code: "USER_NOT_FOUND",
+      message: "User not found",
+    });
+
+    await handleAuthAfterHook(
+      makeCtx({
+        path: "/admin/unban-user",
+        body: { userId: "target-4" },
+        session: {
+          user: { id: "admin-1", role: "admin" },
+          session: { id: "sess-admin" },
+        },
+        returned: { user: { id: "target-4", banned: false } },
+      }),
+    );
+
+    await handleAuthAfterHook(
+      makeCtx({
+        path: "/admin/unban-user",
+        body: { userId: "missing-user" },
+        session: {
+          user: { id: "admin-1", role: "admin" },
+          session: { id: "sess-admin" },
+        },
+        returned: notFoundErr,
+      }),
+    );
+
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0].action, "ADMIN_BAN_USER");
+    assert.equal(rows[0].actorUserId, "admin-1");
+    assert.equal(rows[0].resourceId, "target-4");
+    assert.equal(rows[0].success, true);
+    assert.deepEqual(rows[0].details, {
+      operation: "unban",
+      targetUserId: "target-4",
+    });
+
+    assert.equal(rows[1].action, "ADMIN_BAN_USER");
+    assert.equal(rows[1].actorUserId, "admin-1");
+    assert.equal(rows[1].resourceId, "missing-user");
+    assert.equal(rows[1].success, false);
+    assert.deepEqual(rows[1].details, {
+      operation: "unban",
+      targetUserId: "missing-user",
+      code: "USER_NOT_FOUND",
+    });
+  });
+
+  it("never throws when audit logging fails inside admin hooks", async () => {
+    mockInsert({ fail: new Error("db down") });
+
+    const result = await handleAuthAfterHook(
+      makeCtx({
+        path: "/admin/ban-user",
+        body: { userId: "target-5", banReason: "spam" },
+        session: {
+          user: { id: "admin-1", role: "admin" },
+          session: { id: "sess-admin" },
+        },
+        returned: { user: { id: "target-5", banned: true } },
+      }),
+    );
+
+    assert.equal(result, undefined);
+    assert.equal(consoleError.mock.callCount(), 1);
+  });
+
   it("ignores non-audited paths without touching the database", async () => {
     const { insert } = mockInsert();
 
