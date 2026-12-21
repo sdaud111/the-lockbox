@@ -14,6 +14,8 @@ import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import filesRouter from "./routes/files.routes.js";
 import sharesRouter from "./routes/shares.routes.js";
 import linksRouter, { publicLinksRouter } from "./routes/links.routes.js";
+import auditRouter from "./routes/audit.routes.js";
+import adminRouter from "./routes/admin.routes.js";
 
 const app = express();
 
@@ -50,6 +52,8 @@ app.use("/api/files", filesRouter);
 app.use("/api/shares", sharesRouter);
 app.use("/api/links", linksRouter);
 app.use("/api/public/links", publicLinksRouter);
+app.use("/api/audit-logs", auditRouter);
+app.use("/api/admin", adminRouter);
 
 app.use(notFound);
 app.use(errorHandler);
