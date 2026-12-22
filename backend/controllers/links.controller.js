@@ -81,6 +81,7 @@ async function findLinkWithOwner(linkId) {
       fileId: shareLinks.fileId,
       revokedAt: shareLinks.revokedAt,
       ownerId: files.ownerId,
+      fileName: files.originalName,
     })
     .from(shareLinks)
     .innerJoin(files, eq(shareLinks.fileId, files.id))
@@ -154,6 +155,7 @@ export async function createFileLink(req, res) {
     success: true,
     details: {
       fileId: file.id,
+      fileName: file.originalName,
       permission: link.permission,
       expiresIn: expiry.preset,
       expiresAt: link.expiresAt,
@@ -202,6 +204,7 @@ export async function revokeLink(req, res) {
     success: true,
     details: {
       fileId: revoked.fileId,
+      fileName: existing.fileName,
     },
   });
 

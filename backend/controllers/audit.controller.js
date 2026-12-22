@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, lte } from "drizzle-orm";
+import { and, count, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { AUDIT_ACTIONS, auditLogs, user } from "../db/schema.js";
 
@@ -199,6 +199,95 @@ export async function listOwnAuditLogs(req, res) {
   return res.status(200).json({
     logs,
     pagination: buildPaginationMeta(page, limit, countRows[0]?.total),
+  });
+}
+
+// Lists account activity, recipient share events, and elapsed access expiries.
+export async function listAccountActivity(req, res) {
+  const pagination = parsePagination(req.query ?? {});
+  if (pagination.error) {
+    return res.status(400).json({ error: pagination.error });
+  }
+
+  const account = req.user.id;
+  const { page, limit } = pagination;
+  const rows = await db.execute(sql`
+    with activity as (
+      select
+        audit.id::text as id,
+        case when audit.actor_user_id = ${account} then audit.actor_user_id end as "actorUserId",
+        audit.action::text as action,
+        audit.resource_type as "resourceType",
+        audit.resource_id as "resourceId",
+        audit.success,
+        case when audit.actor_user_id = ${account} then audit.ip_address end as "ipAddress",
+        case when audit.actor_user_id = ${account} then audit.user_agent end as "userAgent",
+        case when audit.actor_user_id = ${account} then audit.details end as details,
+        audit.created_at as "createdAt",
+        case when audit.actor_user_id = ${account} then 'own' else 'received' end as direction,
+        coalesce(audit.details ->> 'fileName', file.original_name) as "fileName",
+        nullif(trim(person.name), '') as "personName"
+      from audit_logs audit
+      left join files file on audit.success and file.id::text = case
+        when audit.resource_type = 'file' then audit.resource_id
+        when audit.resource_type in ('share', 'link') then audit.details ->> 'fileId'
+      end
+      left join "user" person on audit.success and audit.resource_type = 'share'
+        and audit.action in ('SHARE_CREATE', 'SHARE_UPDATE', 'SHARE_REVOKE')
+        and person.id = case
+          when audit.actor_user_id = ${account} then audit.details ->> 'sharedWithUserId'
+          else audit.actor_user_id
+        end
+      where audit.actor_user_id = ${account}
+        or (
+          audit.success and audit.resource_type = 'share'
+          and audit.action in ('SHARE_CREATE', 'SHARE_UPDATE', 'SHARE_REVOKE')
+          and (audit.details ->> 'sharedWithUserId') = ${account}
+        )
+      union all
+      select
+        'link-expired:' || link.id, null, 'LINK_EXPIRED', 'link', link.id::text,
+        true, null, null, null, link.expires_at, 'own', file.original_name, null
+      from share_links link
+      join files file on file.id = link.file_id
+      where file.owner_id = ${account} and link.created_by = ${account}
+        and link.expires_at <= current_timestamp
+        and (link.revoked_at is null or link.revoked_at > link.expires_at)
+      union all
+      select
+        'share-expired:' || share.id, null, 'SHARE_EXPIRED', 'share', share.id::text,
+        true, null, null, null, share.expires_at, 'received', file.original_name,
+        nullif(trim(person.name), '')
+      from file_shares share
+      join files file on file.id = share.file_id
+      left join "user" person on person.id = share.shared_by_user_id
+      where share.shared_with_user_id = ${account}
+        and share.expires_at <= current_timestamp
+        and (share.revoked_at is null or share.revoked_at > share.expires_at)
+    )
+    select entry.*, totals.total
+    from (select count(*) as total from activity) totals
+    left join lateral (
+      select * from activity
+      order by "createdAt" desc, id desc
+      limit ${limit} offset ${(page - 1) * limit}
+    ) entry on true
+    order by entry."createdAt" desc, entry.id desc
+  `);
+  const logs = rows.flatMap(({ total, createdAt, ...log }) =>
+    log.id
+      ? [
+          {
+            ...log,
+            createdAt: auditLogs.createdAt.mapFromDriverValue(createdAt),
+          },
+        ]
+      : [],
+  );
+
+  return res.status(200).json({
+    logs,
+    pagination: buildPaginationMeta(page, limit, rows[0]?.total),
   });
 }
 

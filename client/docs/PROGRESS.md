@@ -26,16 +26,16 @@ Phases **T** and **0** are complete. Phase **1** was backend-only. The frontend 
 
 - [x] **FR-01: User Registration and Authentication** — `Login.jsx`, `Signup.jsx`, and `GoogleLoginButton.jsx` implemented and tested.
 - [x] **FR-02: Session Management** — `AuthContext`, `useAuth()`, `ProtectedRoute`, `AdminRoute`, and `SignoutButton` implemented and tested.
-- [x] **FR-03: User Profile Management** — Profile edits display names and changes passwords for credential accounts.
+- [x] **FR-03: User Profile Management** — Profile shows file totals and recent sharing, edits display names, and changes passwords for credential accounts.
 - [x] **FR-04: File Upload** — Home sends multipart uploads and shows the result in a dialog.
 - [x] **FR-05: Secure File Storage (Client Boundary)** — No direct Supabase Storage access or keys in client code; all file operations route through backend `/api/*`.
 - [x] **FR-06: File Management** — Owners can list, download, verify, and delete files.
 - [x] **FR-07: File Sharing** — Owners can share by email. Recipients see active shares on All Files.
-- [x] **FR-08: Sharing Permissions** — View and download permissions control the visible actions. Native previews cover images and text. PDF and Office rendering remains pending.
+- [x] **FR-08: Sharing Permissions** — View and download permissions control the available actions. Preview tabs render supported images, text, CSV, PDF, Word, Excel, and PowerPoint files.
 - [x] **FR-09: Expiring Share Links** — Owners can create and copy expiring links. Public links open at `/share/:token`.
 - [x] **FR-10: Access Revocation** — Owners can revoke recipient and link access.
 - [x] **FR-11: File Integrity Verification** — Users can copy SHA-256 values and run on-demand integrity checks from My Files.
-- [x] **FR-12: Audit Logging** — Activity shows the signed-in user's paginated events.
+- [x] **FR-12: Audit Logging** — Activity shows paginated account events, incoming grants and revocations, and link and share expiries.
 - [x] **FR-13: Administrative Functionality** — Admin supports account roles and bans and filters the system audit log.
 
 ---
@@ -62,8 +62,8 @@ Phases **T** and **0** are complete. Phase **1** was backend-only. The frontend 
 
 ### Phase 0: Auth Fixes and Env Configuration ✅ Complete
 
-- [x] `Signup.jsx` and `GoogleLoginButton.jsx` redirect to `/home`
-- [x] `Login.jsx` declaratively redirects to validated `from` path (default `/home`)
+- [x] Profile is the default after signup and login
+- [x] Email and Google sign-in honor the validated return path from a protected route
 - [x] Added `lib/env.js` (`VITE_API_URL`) and `.env.example`
 - [x] Added tests (`Login.test.jsx`, `Signup.test.jsx`, `GoogleLoginButton.test.jsx`, `lib/env.test.js`)
 

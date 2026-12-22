@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { FiEye, FiFolder, FiTrash2 } from "react-icons/fi";
 import {
   PiCloudArrowUpDuotone,
@@ -33,6 +41,7 @@ const maxFileSize = 10 * 1024 * 1024;
 const maxTextPreviewSize = 128 * 1024;
 const { picker } = siteContent.workspace;
 const { files: copy, apiErrors } = siteContent;
+const DocumentViewer = lazy(() => import("./DocumentViewer"));
 
 // Normalizes the file extension for validation and local preview.
 function getExtension(file) {
@@ -56,15 +65,19 @@ function UploadFilePreview({ file, type, onClose }) {
   const showError = useErrorNotice();
   const [text, setText] = useState(null);
   const isText = type.startsWith("text/");
-  const image = useMemo(
+  const isDocument = !isText && !type.startsWith("image/");
+  const bytes = useMemo(
     () => (isText ? null : file.slice(0, file.size, type)),
     [file, isText, type],
   );
 
-  const reportPreviewError = useCallback(() => {
-    dialog.current.close();
-    showError(picker.previewError);
-  }, [showError]);
+  const reportPreviewError = useCallback(
+    (message = picker.previewError) => {
+      dialog.current.close();
+      showError(message);
+    },
+    [showError],
+  );
 
   useEffect(() => {
     if (!dialog.current.open) dialog.current.showModal();
@@ -94,7 +107,7 @@ function UploadFilePreview({ file, type, onClose }) {
       ref={dialog}
       onClose={onClose}
       aria-labelledby="upload-preview-heading"
-      className="workspace-dialog max-w-2xl"
+      className={`workspace-dialog ${isDocument ? "max-w-5xl" : "max-w-2xl"}`}
     >
       <div className="grid gap-4">
         <header className="flex flex-wrap items-center justify-between gap-3">
@@ -115,14 +128,23 @@ function UploadFilePreview({ file, type, onClose }) {
         <p className="text-sm font-medium text-muted wrap-anywhere">
           {file.name}
         </p>
-        {isText && text === null ? (
+        {isDocument ? (
+          <Suspense fallback={<Loader label={copy.loading} centered />}>
+            <DocumentViewer
+              blob={bytes}
+              extension={getExtension(file)}
+              file={{ originalName: file.name, mimeType: type }}
+              onError={reportPreviewError}
+            />
+          </Suspense>
+        ) : isText && text === null ? (
           <Loader label={copy.loading} centered />
         ) : (
           <FilePreview
             name={file.name}
             text={isText ? text : undefined}
-            blob={image}
-            onError={reportPreviewError}
+            blob={bytes}
+            onError={() => reportPreviewError()}
           />
         )}
         {isText && file.size > maxTextPreviewSize && (

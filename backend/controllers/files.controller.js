@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { fileShares, files, user } from "../db/schema.js";
+import { fileShares, files, shareLinks, user } from "../db/schema.js";
 import { accessService } from "../services/access.service.js";
 import { cryptoService } from "../services/crypto.service.js";
 import {
@@ -169,7 +169,17 @@ export async function uploadFile(req, res) {
 // Lists sanitized metadata for all files owned by the authenticated user.
 export async function listFiles(req, res) {
   const ownedFiles = await db
-    .select(PUBLIC_FILE_COLUMNS)
+    .select({
+      ...PUBLIC_FILE_COLUMNS,
+      lastSharedAt: sql`greatest(
+        (select max(${fileShares.updatedAt}) from ${fileShares}
+         where ${fileShares.fileId} = ${files.id} and ${fileShares.revokedAt} is null
+           and (${fileShares.expiresAt} is null or ${fileShares.expiresAt} > current_timestamp)),
+        (select max(${shareLinks.createdAt}) from ${shareLinks}
+         where ${shareLinks.fileId} = ${files.id} and ${shareLinks.revokedAt} is null
+           and ${shareLinks.expiresAt} > current_timestamp)
+      )`.mapWith(files.createdAt),
+    })
     .from(files)
     .where(eq(files.ownerId, req.user.id))
     .orderBy(desc(files.createdAt));

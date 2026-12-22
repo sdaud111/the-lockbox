@@ -1,4 +1,5 @@
 import { FiLoader } from "react-icons/fi";
+import { Link } from "react-router-dom";
 
 // Displays a file action with a tooltip for both mouse and keyboard users.
 export default function IconAction({
@@ -10,13 +11,22 @@ export default function IconAction({
   expanded,
   hasPopup,
   leading = false,
+  to,
+  newTab = false,
   onClick,
 }) {
   const unavailable = disabled || loading;
+  const navigate = to && !unavailable;
+  const Element = navigate ? Link : "button";
   return (
     <span className="group relative inline-flex">
-      <button
-        type="button"
+      <Element
+        {...(navigate
+          ? {
+              to,
+              ...(newTab && { target: "_blank", rel: "noopener noreferrer" }),
+            }
+          : { type: "button" })}
         aria-label={label}
         aria-expanded={expanded}
         aria-haspopup={hasPopup}
@@ -33,7 +43,7 @@ export default function IconAction({
         ) : (
           <Icon aria-hidden="true" className="size-4" />
         )}
-      </button>
+      </Element>
       <span
         aria-hidden="true"
         className={`pointer-events-none invisible absolute bottom-full z-10 mb-1 rounded-md border border-foreground/12 bg-panel px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-muted shadow-md group-hover:visible group-focus-within:visible ${leading ? "left-0 sm:right-0 sm:left-auto" : "right-0"}`}

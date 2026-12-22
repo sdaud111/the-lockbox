@@ -23,6 +23,9 @@ vi.mock("../components/BinaryBackground", () => ({
   ),
 }));
 vi.mock("../context/useAuth", () => ({ useAuth: vi.fn() }));
+vi.mock("../components/DocumentViewer", () => ({
+  default: ({ extension }) => <p>Local {extension} preview</p>,
+}));
 vi.mock("../../lib/axios", () => ({
   default: { get: vi.fn(), post: vi.fn() },
 }));
@@ -214,9 +217,13 @@ describe("protected workspace", () => {
 
     expect(
       main.getByRole("link", { name: "Open workspace" }).getAttribute("href"),
-    ).toBe("/home");
+    ).toBe("/profile");
     expect(
       screen.getByRole("navigation", { name: "Workspace navigation" }),
+    ).toBeTruthy();
+    await user.click(main.getByRole("link", { name: "Open workspace" }));
+    expect(
+      main.getByRole("heading", { name: "Profile", level: 1 }),
     ).toBeTruthy();
   });
 
@@ -283,12 +290,12 @@ describe("protected workspace", () => {
     expect(screen.getByRole("alert").textContent).toBe(
       "Choose one file at a time.",
     );
-    await user.click(screen.getByRole("button", { name: "Dismiss message" }));
+    await user.click(screen.getByRole("button", { name: "OK" }));
     fireEvent.drop(dropZone, { dataTransfer: { files: [oversized] } });
     expect(screen.getByRole("alert").textContent).toBe(
       "Choose a file that is 10 MB or smaller.",
     );
-    await user.click(screen.getByRole("button", { name: "Dismiss message" }));
+    await user.click(screen.getByRole("button", { name: "OK" }));
     fireEvent.drop(dropZone, { dataTransfer: { files: [file] } });
     expect(screen.queryByRole("alert")).toBeNull();
     expect(main.getByText("notes.txt")).toBeTruthy();
@@ -327,9 +334,13 @@ describe("protected workspace", () => {
     await user.upload(input, new File(["document"], "draft.pdf"));
     expect(main.getByText("draft.pdf")).toBeTruthy();
     const preview = controls.getByRole("button", { name: "Preview file" });
-    expect(preview.getAttribute("aria-disabled")).toBe("true");
+    expect(preview.hasAttribute("aria-disabled")).toBe(false);
     await user.click(preview);
-    expect(main.queryByRole("dialog")).toBeNull();
+    const pdf = within(main.getByRole("dialog", { name: "Preview file" }));
+    expect(await pdf.findByText("Local .pdf preview")).toBeTruthy();
+    expect(api.get.mock.calls.map(([path]) => path)).toEqual(["/files"]);
+    expect(api.post).not.toHaveBeenCalled();
+    await user.click(pdf.getByRole("button", { name: "Close preview" }));
     await user.click(controls.getByRole("button", { name: "Remove file" }));
     expect(main.queryByText("draft.pdf")).toBeNull();
     expect(main.getByRole("button", { name: "Browse files" })).toBeTruthy();
@@ -458,12 +469,15 @@ describe("protected workspace", () => {
     expect(header.queryByRole("link", { name: "Upload" })).toBeNull();
   });
 
-  it.each(["/home", "/files", "/profile"])("requires sign-in at %s", (path) => {
-    const main = renderWorkspace(path, null);
-    expect(main.getByRole("heading", { name: "Login" })).toBeTruthy();
-    expect(
-      screen.queryByRole("navigation", { name: "Workspace navigation" }),
-    ).toBeNull();
-    expect(api.get).not.toHaveBeenCalled();
-  });
+  it.each(["/home", "/files", "/files/file-id/access", "/profile"])(
+    "requires sign-in at %s",
+    (path) => {
+      const main = renderWorkspace(path, null);
+      expect(main.getByRole("heading", { name: "Login" })).toBeTruthy();
+      expect(
+        screen.queryByRole("navigation", { name: "Workspace navigation" }),
+      ).toBeNull();
+      expect(api.get).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -26,6 +26,7 @@ export default function UnderlineLink({
   showArrow = false,
   route = false,
   textClassName = styles.text,
+  onClick,
 }) {
   const isMenu = variant === "menu";
   const Element = route ? Link : "a";
@@ -33,6 +34,7 @@ export default function UnderlineLink({
   return (
     <Element
       {...(route ? { to: href } : { href })}
+      onClick={onClick}
       aria-current={active ? (route ? "page" : "location") : undefined}
       className={`${styles.link} ${textClassName} ${
         isMenu ? styles.menu : styles.footer

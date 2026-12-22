@@ -11,7 +11,7 @@ vi.mock("../../lib/auth-client", () => ({
 }));
 
 describe("GoogleLoginButton", () => {
-  it("starts Google sign-in with a callback to the existing /home route", async () => {
+  it("starts Google sign-in with Profile as the default callback", async () => {
     let fail;
     authClient.signIn.social.mockReturnValueOnce(
       new Promise((_, reject) => {
@@ -34,12 +34,15 @@ describe("GoogleLoginButton", () => {
 
     expect(authClient.signIn.social).toHaveBeenCalledWith({
       provider: "google",
-      callbackURL: `${window.location.origin}/home`,
+      callbackURL: `${window.location.origin}/profile`,
     });
     await act(async () => fail(new Error("Network error")));
     expect(button.disabled).toBe(false);
     expect(screen.getByRole("alert").textContent).toMatch(
-      /Could not start Google sign-in/,
+      /Google sign-in couldn’t start/,
     );
+    expect(
+      screen.getByRole("dialog", { name: "Google sign-in unavailable" }),
+    ).toBeTruthy();
   });
 });

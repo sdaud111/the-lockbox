@@ -1,7 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import api from "../../lib/axios";
 import { siteContent } from "../config/siteContent";
+import {
+  ApiReadsContext,
+  createApiReads,
+  useInvalidateApiReads,
+} from "../context/apiReads";
 import { useAuth } from "../context/useAuth";
 import { useErrorNotice } from "../context/useNotice";
 
@@ -47,7 +59,12 @@ export function useApiError(publicAccess = false, popup = true) {
           ? serverMessage
           : fallback);
       if (popup) {
-        const dismiss = showError(message);
+        const heading = publicAccess
+          ? status === 404
+            ? siteContent.files.unavailableLinkHeading
+            : siteContent.files.linkLoadHeading
+          : undefined;
+        const dismiss = showError(message, undefined, heading);
         onNotice?.(dismiss);
       }
       return message;
@@ -64,61 +81,60 @@ export function useApiError(publicAccess = false, popup = true) {
   );
 }
 
-// Loads a resource and ignores any response from an obsolete request.
+// Reuses authenticated reads across routes and keeps public reads local.
 export function useApiQuery(
   path,
-  { params, version, publicAccess = false } = {},
+  { params, publicAccess = false, fallback = siteContent.apiErrors.load } = {},
 ) {
-  const [result, setResult] = useState(null);
-  const [revision, setRevision] = useState(0);
-  const dismissError = useRef(null);
+  const sharedReads = useContext(ApiReadsContext);
+  const [localReads] = useState(createApiReads);
+  const reads = !publicAccess && sharedReads ? sharedReads : localReads;
+  const key = JSON.stringify([path, params]);
+  const subscribe = useCallback(
+    (listener) => reads.subscribe(key, listener),
+    [reads, key],
+  );
+  const entry = useSyncExternalStore(subscribe, () => reads.get(key));
+  const revision = entry?.revision ?? 0;
   const describeError = useApiError(publicAccess);
-  const key = JSON.stringify([path, params, version, publicAccess]);
+  const reportError = useEffectEvent((failure) => {
+    let dismiss;
+    describeError(failure, fallback, (callback) => {
+      dismiss = callback;
+    });
+    return dismiss;
+  });
 
   useEffect(() => {
     if (!path) return;
-    const controller = new AbortController();
-    api
-      .get(path, {
-        params,
-        signal: controller.signal,
-        withCredentials: !publicAccess,
-      })
-      .then(({ data }) => {
-        if (controller.signal.aborted) return;
-        dismissError.current?.();
-        dismissError.current = null;
-        setResult({ key, path, revision, data });
-      })
-      .catch((failure) => {
-        if (controller.signal.aborted) return;
-        dismissError.current?.();
-        const error = describeError(
-          failure,
-          siteContent.apiErrors.load,
-          (dismiss) => {
-            dismissError.current = dismiss;
-          },
-        );
-        setResult({ key, path, revision, error });
-      });
-    return () => controller.abort();
-  }, [path, key, params, revision, publicAccess, describeError]);
+    reads.load(key, path, params, publicAccess, revision);
+    if (reads === localReads) return () => reads.cancel(key);
+  }, [reads, localReads, key, path, params, revision, publicAccess]);
+
+  useEffect(() => {
+    if (
+      entry?.error &&
+      !entry.controller &&
+      !entry.invalidated &&
+      entry.data === undefined
+    )
+      return reportError(entry.error);
+  }, [entry]);
 
   // Requests the latest server state after a change or failed load.
-  function refresh() {
-    setRevision((previous) => previous + 1);
+  function refresh({ discard = false } = {}) {
+    reads.invalidate([path], discard);
   }
 
-  const sameRequest = result?.key === key ? result : null;
-  const current = sameRequest?.revision === revision ? sameRequest : null;
-  const loading = Boolean(path && !current);
+  const waiting = Boolean(
+    path && (!entry || entry.controller || entry.invalidated),
+  );
   return {
-    data: current?.data,
-    previousData: result?.path === path ? result?.data : undefined,
-    error: sameRequest?.error,
-    loading,
-    retrying: loading && Boolean(sameRequest?.error),
+    data: entry?.data,
+    error: entry?.error,
+    loading: waiting && entry?.data === undefined,
+    refreshing: waiting && entry?.data !== undefined,
+    retrying: waiting && Boolean(entry?.error),
     refresh,
   };
 }
@@ -128,11 +144,16 @@ export function useApiAction(publicAccess = false) {
   const [pending, setPending] = useState(null);
   const dismissError = useRef(null);
   const reportError = useApiError(publicAccess);
+  const invalidate = useInvalidateApiReads();
 
   // Runs one action at a time and releases the loading state on failure.
   async function run(
     action,
-    { id = "request", fallback = siteContent.apiErrors.action } = {},
+    {
+      id = "request",
+      fallback = siteContent.apiErrors.action,
+      audit = false,
+    } = {},
   ) {
     if (pending !== null) return;
     setPending(id);
@@ -140,6 +161,8 @@ export function useApiAction(publicAccess = false) {
     dismissError.current = null;
     try {
       await action();
+      if (audit)
+        invalidate?.([siteContent.activity.apiPath, "/admin/audit-logs"]);
     } catch (failure) {
       reportError(failure, fallback, (dismiss) => {
         dismissError.current = dismiss;

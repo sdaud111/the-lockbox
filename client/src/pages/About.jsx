@@ -1,4 +1,5 @@
 import { siteContent } from "../config/siteContent";
+import InitialsAvatar from "../components/InitialsAvatar";
 
 const styles = {
   section: "public-section mx-auto max-w-7xl",
@@ -8,9 +9,6 @@ const styles = {
   card: "feature-card group text-center transition-colors hover:border-accent/40",
   portrait:
     "relative grid min-h-(--site-developer-portrait-height) place-items-center overflow-hidden rounded-xl border border-accent/15 bg-field/70",
-  ring: "pointer-events-none absolute size-27 rounded-full border border-dashed border-accent/35 motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-110",
-  initials:
-    "grid size-19 place-items-center rounded-full border border-accent/25 bg-accent/10 text-2xl font-semibold text-accent",
 };
 
 // Explains the Lockbox project and its approach to file sharing.
@@ -38,8 +36,7 @@ export function AboutContent({ embedded = false }) {
         {siteContent.about.developers.map(({ name, initials, role }) => (
           <li key={name} className={styles.card}>
             <div aria-hidden="true" className={styles.portrait}>
-              <span className={styles.ring} />
-              <span className={styles.initials}>{initials}</span>
+              <InitialsAvatar initials={initials} />
             </div>
             <CardHeading className="type-card-title mt-6">{name}</CardHeading>
             <p className="mt-2 font-medium text-accent">{role}</p>

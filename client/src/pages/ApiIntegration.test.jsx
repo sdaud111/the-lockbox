@@ -15,6 +15,13 @@ import App from "../App";
 import { useAuth } from "../context/useAuth";
 
 vi.mock("../components/BinaryBackground", () => ({ default: () => null }));
+vi.mock("../components/DocumentViewer", () => ({
+  default: ({ extension, blob }) => (
+    <p>
+      {extension} preview · {blob.size} bytes
+    </p>
+  ),
+}));
 vi.mock("../context/useAuth", () => ({ useAuth: vi.fn() }));
 vi.mock("../../lib/axios", () => ({
   default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
@@ -163,7 +170,6 @@ describe("file API integration", () => {
     const responses = {
       "/files": { files: [file] },
       "/files/shared-with-me": { files: [receivedFile, downloadable] },
-      "/files/received-id/preview": attachment,
       "/files/downloadable-id/download": attachment,
     };
     api.get.mockImplementation(async (path) => ({ data: responses[path] }));
@@ -177,7 +183,7 @@ describe("file API integration", () => {
       main.getByRole("region", { name: "Shared with me" }),
     );
     expect(await owned.findByText(file.originalName)).toBeTruthy();
-    expect(owned.getByRole("button", { name: "Manage access" })).toBeTruthy();
+    expect(owned.getByRole("link", { name: "Manage access" })).toBeTruthy();
     const viewOnly = within(
       (await received.findByText(receivedFile.originalName)).closest("li"),
     );
@@ -193,21 +199,15 @@ describe("file API integration", () => {
     expect(viewOnly.queryByRole("button", { name: "Download" })).toBeNull();
     expect(canDownload.getByText("View and download")).toBeTruthy();
     expect(canDownload.getByText(/Expires at/)).toBeTruthy();
-    for (const action of [
-      "Manage access",
-      "Delete file",
-      "Copy SHA-256",
-      "Verify integrity",
-    ]) {
+    for (const action of ["Delete file", "Copy SHA-256", "Verify integrity"]) {
       expect(received.queryByRole("button", { name: action })).toBeNull();
     }
+    expect(received.queryByRole("link", { name: "Manage access" })).toBeNull();
 
-    await user.click(viewOnly.getByRole("button", { name: "Preview file" }));
-    expect(await viewOnly.findByText("Shared notes")).toBeTruthy();
-    expect(api.get).toHaveBeenCalledWith("/files/received-id/preview", {
-      responseType: "blob",
-      withCredentials: true,
-    });
+    const preview = viewOnly.getByRole("link", { name: "Preview file" });
+    expect(preview.getAttribute("href")).toBe("/files/received-id/preview");
+    expect(preview.getAttribute("target")).toBe("_blank");
+    expect(preview.relList.contains("noopener")).toBe(true);
     await user.click(canDownload.getByRole("button", { name: "Download" }));
     expect(api.get).toHaveBeenCalledWith("/files/downloadable-id/download", {
       responseType: "blob",
@@ -221,16 +221,16 @@ describe("file API integration", () => {
   it("refreshes incoming shares when a file is no longer available", async () => {
     api.get
       .mockResolvedValueOnce({ data: { files: [file] } })
-      .mockResolvedValueOnce({ data: { files: [receivedFile] } })
+      .mockResolvedValueOnce({
+        data: { files: [{ ...receivedFile, permission: "download" }] },
+      })
       .mockRejectedValueOnce({ response: { status: 404 } });
     const user = userEvent.setup();
     const main = openPage("/files");
     const received = within(
       main.getByRole("region", { name: "Shared with me" }),
     );
-    await user.click(
-      await received.findByRole("button", { name: "Preview file" }),
-    );
+    await user.click(await received.findByRole("button", { name: "Download" }));
     expect(screen.getByRole("alert").textContent).toBe(
       "This item is unavailable or you no longer have access.",
     );
@@ -244,7 +244,7 @@ describe("file API integration", () => {
     expect(api.get.mock.calls.map(([path]) => path)).toEqual([
       "/files",
       "/files/shared-with-me",
-      "/files/received-id/preview",
+      "/files/received-id/download",
       "/files/shared-with-me",
     ]);
   });
@@ -283,6 +283,83 @@ describe("file API integration", () => {
     ).toBeTruthy();
   });
 
+  it("reuses file lists when switching pages and reloads the owned list after an upload", async () => {
+    const uploaded = { ...file, id: "new-id", originalName: "new.txt" };
+    let owned = [file];
+    api.get.mockImplementation(async (path) => ({
+      data: { files: path === "/files" ? owned : [] },
+    }));
+    api.post.mockImplementation(async () => {
+      owned = [uploaded, ...owned];
+      return { data: { file: uploaded } };
+    });
+    const user = userEvent.setup();
+    const main = openPage("/home");
+    const navigation = within(
+      screen.getByRole("navigation", { name: "Workspace navigation" }),
+    );
+    expect(await main.findByText(file.originalName)).toBeTruthy();
+    await user.click(navigation.getByRole("link", { name: "All Files" }));
+    expect(main.getByText(file.originalName)).toBeTruthy();
+    await main.findByText("Files people share with you will appear here.");
+    await user.click(navigation.getByRole("link", { name: "Upload" }));
+    expect(main.getByText(file.originalName)).toBeTruthy();
+    expect(api.get.mock.calls.map(([path]) => path)).toEqual([
+      "/files",
+      "/files/shared-with-me",
+    ]);
+
+    await user.upload(
+      main.getByLabelText("Select a file", { selector: "input" }),
+      new File(["Sample"], "new.txt", { type: "text/plain" }),
+    );
+    await user.click(main.getByRole("button", { name: "Upload file" }));
+    const confirmation = within(
+      await main.findByRole("dialog", { name: "File uploaded" }),
+    );
+    await user.click(confirmation.getByRole("button", { name: "Done" }));
+    const ownedFiles = within(main.getByRole("region", { name: "My files" }));
+    expect(await ownedFiles.findByText(uploaded.originalName)).toBeTruthy();
+    await user.click(navigation.getByRole("link", { name: "All Files" }));
+    expect(main.getByText(uploaded.originalName)).toBeTruthy();
+    expect(api.get.mock.calls.map(([path]) => path)).toEqual([
+      "/files",
+      "/files/shared-with-me",
+      "/files",
+    ]);
+  });
+
+  it("keeps cached rows visible while refreshing an older read in the background", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    const updated = Promise.withResolvers();
+    const readFiles = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { files: [file] } })
+      .mockReturnValueOnce(updated.promise);
+    api.get.mockImplementation((path) =>
+      path === "/files"
+        ? readFiles()
+        : Promise.resolve({ data: { files: [] } }),
+    );
+    const user = userEvent.setup();
+    const main = openPage("/home");
+    const navigation = within(
+      screen.getByRole("navigation", { name: "Workspace navigation" }),
+    );
+    expect(await main.findByText(file.originalName)).toBeTruthy();
+    await user.click(screen.getByRole("link", { name: "Settings" }));
+    clock.mockReturnValue(61_001);
+    await user.click(navigation.getByRole("link", { name: "All Files" }));
+    const ownedFiles = within(main.getByRole("region", { name: "My files" }));
+    expect(ownedFiles.getByText(file.originalName)).toBeTruthy();
+    expect(ownedFiles.queryByRole("status")).toBeNull();
+    expect(readFiles).toHaveBeenCalledTimes(2);
+    await act(async () => updated.resolve({ data: { files: [] } }));
+    expect(
+      await ownedFiles.findByText("Your uploaded files will appear here."),
+    ).toBeTruthy();
+  });
+
   it("verifies a file and only deletes it after confirming in the dialog", async () => {
     let owned = [file];
     api.get.mockImplementation(async (path) => ({
@@ -303,12 +380,14 @@ describe("file API integration", () => {
     await user.click(
       await list.findByRole("button", { name: "Verify integrity" }),
     );
-    const notice = within(await screen.findByLabelText("Messages"));
+    const notice = within(
+      await screen.findByRole("dialog", { name: "Confirmation" }),
+    );
     expect(notice.getByRole("status").textContent).toBe(
       "File integrity verified.",
     );
     expect(list.queryByText("File integrity verified.")).toBeNull();
-    await user.click(notice.getByRole("button", { name: "Dismiss message" }));
+    await user.click(notice.getByRole("button", { name: "OK" }));
     expect(screen.queryByText("File integrity verified.")).toBeNull();
     expect(api.post).toHaveBeenCalledWith("/files/file-id/verify");
     const remove = list.getByRole("button", { name: "Delete file" });
@@ -339,18 +418,11 @@ describe("file API integration", () => {
 
   it("shows six icon actions, puts loading feedback beside My files or in the active button, and copies the hidden hash", async () => {
     let finishList;
-    let finishPreview;
-    api.get
-      .mockReturnValueOnce(
-        new Promise((resolve) => {
-          finishList = resolve;
-        }),
-      )
-      .mockReturnValueOnce(
-        new Promise((resolve) => {
-          finishPreview = resolve;
-        }),
-      );
+    api.get.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishList = resolve;
+      }),
+    );
     const user = userEvent.setup();
     const clipboard = vi.spyOn(navigator.clipboard, "writeText");
     const main = openPage("/home");
@@ -363,13 +435,12 @@ describe("file API integration", () => {
     expect(api.get.mock.calls.map(([path]) => path)).toEqual(["/files"]);
 
     finishList({ data: { files: [file] } });
-    const group = within(
-      await list.findByRole("group", { name: "File actions" }),
-    );
+    const actions = await list.findByRole("group", { name: "File actions" });
+    const group = within(actions);
     expect(
-      group
-        .getAllByRole("button")
-        .map((button) => button.getAttribute("aria-label")),
+      Array.from(actions.querySelectorAll("a, button"), (element) =>
+        element.getAttribute("aria-label"),
+      ),
     ).toEqual([
       "Preview file",
       "Download",
@@ -385,21 +456,10 @@ describe("file API integration", () => {
         .textContent,
     ).toMatch(/\d{1,2}:\d{2}(?:\s|$)/);
 
-    const previewButton = group.getByRole("button", { name: "Preview file" });
-    await user.click(previewButton);
-    expect(previewButton.getAttribute("aria-busy")).toBe("true");
-    expect(previewButton.querySelector("svg").getAttribute("class")).toContain(
-      "animate-spin",
-    );
-    expect(
-      group.getByRole("button", { name: "Download" }).hasAttribute("aria-busy"),
-    ).toBe(false);
-    finishPreview({ data: { text: async () => "Preview text" } });
-    expect(await list.findByText("Preview text")).toBeTruthy();
-    expect(api.get.mock.calls.map(([path]) => path)).toEqual([
-      "/files",
-      "/files/file-id/preview",
-    ]);
+    const preview = group.getByRole("link", { name: "Preview file" });
+    expect(preview.getAttribute("href")).toBe("/files/file-id/preview");
+    expect(preview.getAttribute("target")).toBe("_blank");
+    expect(api.get.mock.calls.map(([path]) => path)).toEqual(["/files"]);
 
     await user.click(group.getByRole("button", { name: "Copy SHA-256" }));
     expect(clipboard).toHaveBeenCalledWith(file.sha256);
@@ -408,12 +468,95 @@ describe("file API integration", () => {
     expect(list.queryByText(file.sha256)).toBeNull();
   });
 
+  it.each([
+    [404, "This item is unavailable or you no longer have access."],
+    [500, "Couldn’t open access settings. Try again in a moment."],
+  ])(
+    "keeps access controls hidden when the ownership check returns %s",
+    async (status, message) => {
+      const check = Promise.withResolvers();
+      const readFile = vi
+        .fn()
+        .mockReturnValueOnce(check.promise)
+        .mockResolvedValue({ data: { file, permission: "owner" } });
+      api.get.mockImplementation(async (path) => {
+        if (path === "/files/file-id") return readFile();
+        return {
+          data: path.endsWith("/shares") ? { shares: [] } : { links: [] },
+        };
+      });
+      const user = userEvent.setup();
+      const main = openPage("/files/file-id/access");
+      expect(main.getByRole("heading", { name: "Manage access" })).toBeTruthy();
+      expect(main.queryByRole("button", { name: "New access" })).toBeNull();
+      await act(async () => check.reject({ response: { status } }));
+      const information = within(
+        await screen.findByRole("dialog", { name: "Information" }),
+      );
+      expect(information.getByText(message)).toBeTruthy();
+      expect(main.queryByRole("button", { name: "New access" })).toBeNull();
+      expect(api.get.mock.calls.map(([path]) => path)).toEqual([
+        "/files/file-id",
+      ]);
+
+      await user.click(information.getByRole("button", { name: "OK" }));
+      await user.click(main.getByRole("button", { name: "Try again" }));
+      expect(
+        await main.findByRole("button", { name: "Current access" }),
+      ).toBeTruthy();
+      expect(readFile).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText(message)).toBeNull();
+    },
+  );
+
+  it("does not load owner settings for a recipient on the file access page", async () => {
+    api.get.mockResolvedValueOnce({ data: { file, permission: "download" } });
+    const main = openPage("/files/file-id/access");
+    expect(
+      await main.findByText("You can manage access for files you own."),
+    ).toBeTruthy();
+    expect(main.queryByRole("button", { name: "New access" })).toBeNull();
+    expect(api.get.mock.calls.map(([path]) => path)).toEqual([
+      "/files/file-id",
+    ]);
+  });
+
+  it("returns to All Files if the file becomes unavailable during a grant", async () => {
+    api.get.mockImplementation(async (path) => ({
+      data: {
+        "/files": { files: [file] },
+        "/files/shared-with-me": { files: [] },
+        "/files/file-id": { file, permission: "owner" },
+        "/files/file-id/shares": { shares: [] },
+        "/files/file-id/links": { links: [] },
+      }[path],
+    }));
+    api.post.mockRejectedValueOnce({ response: { status: 404 } });
+    const user = userEvent.setup();
+    const main = openPage("/home");
+    await user.click(await main.findByRole("link", { name: "Manage access" }));
+    await user.click(await main.findByRole("button", { name: "New access" }));
+    await user.type(
+      await main.findByRole("textbox", { name: "Recipient email" }),
+      "recipient@example.com",
+    );
+    await user.click(main.getByRole("button", { name: "Grant access" }));
+    expect(await screen.findByRole("alert")).toHaveProperty(
+      "textContent",
+      "This item is unavailable or you no longer have access.",
+    );
+    expect(
+      await main.findByRole("heading", { name: "All Files", level: 1 }),
+    ).toBeTruthy();
+  });
+
   it("grants access by email and lets the owner update or revoke it", async () => {
     let shares = [];
     api.get.mockImplementation(async (path) => ({
       data: {
         "/files": { files: [file] },
         "/files/shared-with-me": { files: [] },
+        "/files/file-id": { file, permission: "owner" },
         "/files/file-id/shares": { shares },
         "/files/file-id/links": { links: [] },
       }[path],
@@ -433,15 +576,40 @@ describe("file API integration", () => {
     });
     const user = userEvent.setup();
     const main = openPage("/files");
-    await user.click(
-      await main.findByRole("button", { name: "Manage access" }),
-    );
+    await user.click(await main.findByRole("link", { name: "Manage access" }));
     const access = within(
-      await main.findByRole("dialog", { name: "Manage access" }),
+      await main.findByRole("region", { name: "Manage access" }),
     );
-    expect(access.getByText(file.originalName)).toBeTruthy();
-    const people = within(access.getByRole("region", { name: "People" }));
-    await people.findByText("No recipient access has been recorded.");
+    expect(await access.findByText(file.originalName)).toBeTruthy();
+    const breadcrumb = within(
+      main.getByRole("navigation", { name: "Breadcrumb" }),
+    );
+    expect(
+      breadcrumb.getAllByRole("link").map((item) => item.textContent),
+    ).toEqual(["Home", "All Files"]);
+    const summary = within(access.getByLabelText("File access summary"));
+    expect(summary.getByText("TXT")).toBeTruthy();
+    expect(summary.getByText("24 B")).toBeTruthy();
+    const current = access.getByRole("button", { name: "Current access" });
+    const newAccess = access.getByRole("button", { name: "New access" });
+    expect(current.getAttribute("aria-pressed")).toBe("true");
+    expect(
+      await access.findByText("No recipient access has been recorded."),
+    ).toBeTruthy();
+    expect(access.queryByRole("button", { name: "Grant access" })).toBeNull();
+
+    await user.click(newAccess);
+    expect(newAccess.getAttribute("aria-pressed")).toBe("true");
+    expect(api.get.mock.calls.map(([path]) => path)).toEqual([
+      "/files",
+      "/files/shared-with-me",
+      "/files/file-id",
+      "/files/file-id/shares",
+      "/files/file-id/links",
+    ]);
+    const people = within(
+      access.getByRole("region", { name: "Add a recipient" }),
+    );
 
     const email = "recipient@example.com";
     const expiry = people.getByLabelText("Expires at (optional)");
@@ -449,10 +617,14 @@ describe("file API integration", () => {
     await user.type(people.getByLabelText("Recipient email"), email);
     fireEvent.change(expiry, { target: { value: "2010-01-01T12:00" } });
     await user.click(grant);
-    expect(access.getByRole("alert").textContent).toBe(
+    expect(screen.getByRole("alert").textContent).toBe(
       "Choose an expiry in the future or leave it blank.",
     );
     expect(api.post).not.toHaveBeenCalled();
+    const information = within(
+      screen.getByRole("dialog", { name: "Information" }),
+    );
+    await user.click(information.getByRole("button", { name: "OK" }));
 
     const localExpiry = "2037-02-19T11:30";
     fireEvent.change(expiry, { target: { value: localExpiry } });
@@ -462,35 +634,92 @@ describe("file API integration", () => {
       permission: "view",
       expiresAt: new Date(localExpiry).toISOString(),
     });
-    expect(access.getByText(confirmation)).toBeTruthy();
+    const granted = within(
+      screen.getByRole("dialog", { name: "Confirmation" }),
+    );
+    expect(granted.getByText(confirmation)).toBeTruthy();
+    expect(access.queryByRole("button", { name: "Save changes" })).toBeNull();
+    await user.click(granted.getByRole("button", { name: "OK" }));
+    await user.click(current);
+    expect(access.queryByRole("button", { name: "Grant access" })).toBeNull();
 
-    const row = within((await people.findByText(email)).closest("li"));
+    const recipients = within(
+      access.getByRole("region", { name: "Recipients" }),
+    );
+    const row = within((await recipients.findByText(email)).closest("li"));
     expect(row.getByText("Active")).toBeTruthy();
-    expect(row.getByLabelText("Expires at (optional)").value).toBe(localExpiry);
-    await user.selectOptions(row.getByLabelText("Permission"), "download");
-    fireEvent.change(row.getByLabelText("Expires at (optional)"), {
+    expect(
+      within(summary.getByText("Active recipients").parentElement).getByText(
+        "1",
+      ),
+    ).toBeTruthy();
+    expect(row.getByText("View only")).toBeTruthy();
+    expect(row.queryByLabelText("Permission")).toBeNull();
+    const edit = row.getByRole("button", { name: "Edit access" });
+    expect(edit.getAttribute("aria-haspopup")).toBe("dialog");
+    await user.click(edit);
+    const editDialog = () =>
+      within(screen.getByRole("dialog", { name: "Edit access" }));
+    expect(editDialog().getByLabelText("Expires at (optional)").value).toBe(
+      localExpiry,
+    );
+    await user.selectOptions(
+      editDialog().getByLabelText("Permission"),
+      "download",
+    );
+    await user.click(editDialog().getByRole("button", { name: "Cancel" }));
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(row.getByText("View only")).toBeTruthy();
+
+    await user.click(edit);
+    await user.selectOptions(
+      editDialog().getByLabelText("Permission"),
+      "download",
+    );
+    fireEvent.change(editDialog().getByLabelText("Expires at (optional)"), {
       target: { value: "" },
     });
-    await user.click(row.getByRole("button", { name: "Save changes" }));
+    await user.click(
+      editDialog().getByRole("button", { name: "Save changes" }),
+    );
     expect(api.patch).toHaveBeenCalledWith("/shares/share-id", {
       permission: "download",
       expiresAt: null,
     });
-    expect(await access.findByText("Access settings saved.")).toBeTruthy();
-    expect(row.getByLabelText("Permission").value).toBe("download");
-    expect(row.getByLabelText("Expires at (optional)").value).toBe("");
+    const saved = within(
+      await screen.findByRole("dialog", { name: "Confirmation" }),
+    );
+    expect(saved.getByText("Access settings saved.")).toBeTruthy();
+    await user.click(saved.getByRole("button", { name: "OK" }));
+    expect(screen.queryByRole("dialog", { name: "Edit access" })).toBeNull();
+    expect(row.getByText("View and download")).toBeTruthy();
+    expect(row.getByText("No expiry")).toBeTruthy();
 
     await user.click(row.getByRole("button", { name: "Revoke access" }));
     expect(api.delete).toHaveBeenCalledWith("/shares/share-id");
     expect(await row.findByText("Revoked")).toBeTruthy();
-    expect(row.queryByRole("button", { name: "Save changes" })).toBeNull();
-    await user.click(access.getByRole("button", { name: "Done" }));
-    expect(main.queryByRole("dialog", { name: "Manage access" })).toBeNull();
+    expect(row.queryByRole("button", { name: "Edit access" })).toBeNull();
+    expect(row.queryByRole("button", { name: "Revoke access" })).toBeNull();
+    const revoked = within(
+      screen.getByRole("dialog", { name: "Confirmation" }),
+    );
+    expect(revoked.getByText("Access revoked.")).toBeTruthy();
+    await user.click(revoked.getByRole("button", { name: "OK" }));
+    expect(
+      within(summary.getByText("Active recipients").parentElement).getByText(
+        "0",
+      ),
+    ).toBeTruthy();
+    await user.click(breadcrumb.getByRole("link", { name: "All Files" }));
+    expect(
+      main.getByRole("heading", { name: "All Files", level: 1 }),
+    ).toBeTruthy();
   });
 
-  it("manages share links in the access dialog and displays the one-time URL", async () => {
+  it("manages share links and reports recorded link activity", async () => {
     const responses = {
       "/files": { files: [file] },
+      "/files/file-id": { file, permission: "owner" },
       "/files/file-id/shares": { shares: [] },
       "/files/file-id/links": { links: [link] },
     };
@@ -501,14 +730,20 @@ describe("file API integration", () => {
     api.post.mockReturnValueOnce(createLink.promise);
     const user = userEvent.setup();
     const main = openPage("/home");
-    await user.click(
-      await main.findByRole("button", { name: "Manage access" }),
-    );
+    await user.click(await main.findByRole("link", { name: "Manage access" }));
     const access = within(
-      await main.findByRole("dialog", { name: "Manage access" }),
+      await main.findByRole("region", { name: "Manage access" }),
     );
-    const links = within(access.getByRole("region", { name: "Share links" }));
+    const links = within(
+      await access.findByRole("region", { name: "Share links" }),
+    );
     await links.findByRole("button", { name: "Revoke access" });
+    const summary = within(access.getByLabelText("File access summary"));
+    expect(
+      within(summary.getByText("Link accesses").parentElement).getByText("3"),
+    ).toBeTruthy();
+    expect(links.queryByRole("button", { name: "Create link" })).toBeNull();
+    await user.click(access.getByRole("button", { name: "New access" }));
     await user.selectOptions(
       links.getByLabelText("Access expires after"),
       "7d",
@@ -532,43 +767,85 @@ describe("file API integration", () => {
     await user.click(copyButton);
     expect(copyButton.getAttribute("aria-busy")).toBe("true");
     await act(async () => clipboard.resolve());
-    expect(access.getByText("Copied.")).toBeTruthy();
+    const copied = within(screen.getByRole("dialog", { name: "Confirmation" }));
+    expect(copied.getByText("Copied.")).toBeTruthy();
     expect(links.queryByText("Copied.")).toBeNull();
+    await user.click(copied.getByRole("button", { name: "OK" }));
+    await user.click(access.getByRole("button", { name: "Current access" }));
     await user.click(
       await links.findByRole("button", { name: "Revoke access" }),
     );
     expect(api.delete).toHaveBeenCalledWith("/links/link-id");
+    await user.click(access.getByRole("button", { name: "New access" }));
     expect(links.queryByText(url)).toBeNull();
   });
 
   it.each(["/share/token", "/s/token"])(
-    "previews a view-only link at %s without sign-in",
+    "opens a view-only preview tab from %s without sign-in",
     async (path) => {
-      api.get
-        .mockResolvedValueOnce({
-          data: { file, link: { ...link, permission: "view" } },
-        })
-        .mockResolvedValueOnce({
-          data: { text: async () => "<p>Sample text</p>" },
-        });
-      const user = userEvent.setup();
+      api.get.mockResolvedValueOnce({
+        data: { file, link: { ...link, permission: "view" } },
+      });
       const main = openPage(path, null);
       expect(await main.findByText(file.originalName)).toBeTruthy();
+      expect(main.getByText("View only")).toBeTruthy();
+      expect(
+        main.getByText("The sender has allowed you to preview this file."),
+      ).toBeTruthy();
       expect(main.queryByRole("button", { name: "Download" })).toBeNull();
-      await user.click(main.getByRole("button", { name: "Preview file" }));
-      expect((await main.findByText("<p>Sample text</p>")).tagName).toBe("PRE");
-      expect(api.get).toHaveBeenNthCalledWith(
-        1,
-        "/public/links/token",
-        expect.objectContaining({ withCredentials: false }),
-      );
-      expect(api.get).toHaveBeenNthCalledWith(
-        2,
-        "/public/links/token/preview",
-        { responseType: "blob", withCredentials: false },
-      );
+      const preview = main.getByRole("link", { name: "Preview file" });
+      expect(preview.getAttribute("href")).toBe("/share/token/preview");
+      expect(preview.getAttribute("target")).toBe("_blank");
+      expect(preview.relList.contains("noreferrer")).toBe(true);
+      expect(api.get).toHaveBeenCalledOnce();
     },
   );
+
+  it.each([
+    ["/share/token/preview", "/public/links/token", null],
+    ["/files/file-id/preview", "/files/file-id", account],
+  ])(
+    "fetches verified Office bytes in the preview tab at %s",
+    async (route, path, currentUser) => {
+      const response = Promise.withResolvers();
+      const workbook = {
+        ...file,
+        originalName: "Report.xlsx",
+        mimeType:
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      };
+      api.get
+        .mockResolvedValueOnce({ data: { file: workbook } })
+        .mockReturnValueOnce(response.promise);
+      const main = openPage(route, currentUser);
+      expect(await main.findByText(workbook.originalName)).toBeTruthy();
+      expect(main.getByRole("status")).toBeTruthy();
+      expect(api.get).toHaveBeenLastCalledWith(
+        `${path}/preview`,
+        expect.objectContaining({
+          responseType: "blob",
+          withCredentials: Boolean(currentUser),
+        }),
+      );
+      const blob = new Blob(["example"], { type: workbook.mimeType });
+      await act(async () => response.resolve({ data: blob }));
+      expect(await main.findByText(".xlsx preview · 7 bytes")).toBeTruthy();
+      expect(main.queryByRole("button", { name: "Download" })).toBeNull();
+    },
+  );
+
+  it("keeps expired links out of the viewer and offers a retry in the preview tab", async () => {
+    api.get
+      .mockResolvedValueOnce({ data: { file } })
+      .mockRejectedValueOnce({ response: { status: 404 } });
+    const main = openPage("/share/token/preview", null);
+    expect(await main.findByText(/Ask the sender for a new link/)).toBeTruthy();
+    expect(main.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(api.get.mock.calls.map(([path]) => path)).toEqual([
+      "/public/links/token",
+      "/public/links/token/preview",
+    ]);
+  });
 
   it("keeps the retry button visible and loading after a public link error", async () => {
     const retry = Promise.withResolvers();
@@ -577,9 +854,15 @@ describe("file API integration", () => {
       .mockReturnValueOnce(retry.promise);
     const user = userEvent.setup();
     const main = openPage("/share/revoked", null);
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "This share link is unavailable.",
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Link unavailable" }),
     );
+    expect(dialog.getByRole("alert").textContent).toMatch(
+      /Ask the sender for a new link/,
+    );
+    expect(
+      main.getByRole("heading", { name: "Link unavailable" }),
+    ).toBeTruthy();
     const button = main.getByRole("button", { name: "Try again" });
     await user.click(button);
     expect(button.getAttribute("aria-busy")).toBe("true");
@@ -602,6 +885,7 @@ describe("file API integration", () => {
     expect(screen.getByRole("alert").textContent).toMatch(
       /Something went wrong loading this page/,
     );
+    await user.click(screen.getByRole("button", { name: "OK" }));
     await user.click(main.getByRole("button", { name: "Try again" }));
     expect(
       await main.findByText("Your uploaded files will appear here."),
@@ -610,6 +894,32 @@ describe("file API integration", () => {
 });
 
 describe("account API integration", () => {
+  it("offers an inline retry when the session service stays offline", async () => {
+    const nextSession = Promise.withResolvers();
+    const refreshSession = vi.fn(() => nextSession.promise);
+    useAuth.mockReturnValue({
+      user: null,
+      isPending: false,
+      sessionError: true,
+      refreshSession,
+    });
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/login"]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("heading", { name: "Login" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const retry = screen.getByRole("button", { name: "Try again" });
+    await user.click(retry);
+    expect(retry.getAttribute("aria-busy")).toBe("true");
+    await act(async () => nextSession.reject(new Error("Service offline")));
+    expect(retry.hasAttribute("aria-busy")).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("refreshes an expired session before returning the user to login", async () => {
     api.get.mockRejectedValueOnce({ response: { status: 401 } });
     const refreshSession = vi.fn(async () => {
@@ -667,6 +977,79 @@ describe("account API integration", () => {
     expect(main.getByLabelText("New password").value).toBe("");
   });
 
+  it("shows Profile totals and pages each recent list independently without another API read", async () => {
+    const owned = [
+      { ...file, id: "unshared", originalName: "Private.txt" },
+      ...[1, 2, 3, 4].map((index) => ({
+        ...file,
+        id: `sent-${index}`,
+        originalName: `Sent ${index}.txt`,
+        lastSharedAt: `2026-12-0${index}T10:00:00.000Z`,
+      })),
+    ];
+    const incoming = [5, 4, 3, 2, 1].map((index) => ({
+      ...receivedFile,
+      shareId: `gift-${index}`,
+      originalName: `Received ${index}.txt`,
+      sharedAt: `2026-12-0${index}T10:00:00.000Z`,
+    }));
+    api.get.mockImplementation(async (path) => ({
+      data: { files: path === "/files" ? owned : incoming },
+    }));
+    authClient.listAccounts.mockResolvedValue({ data: [] });
+    const user = userEvent.setup();
+    const main = openPage("/profile");
+    const overview = within(
+      main.getByRole("region", { name: "Profile overview" }),
+    );
+    const uploaded = within(
+      main.getByRole("region", { name: "Recently uploaded" }),
+    );
+    const privateFile = await uploaded.findByRole("link", {
+      name: "Private.txt",
+    });
+    expect(privateFile.getAttribute("href")).toBe("/files/unshared/preview");
+    expect(privateFile.getAttribute("target")).toBe("_blank");
+    await user.click(uploaded.getByRole("button", { name: "Shared" }));
+    const sent = within(main.getByRole("region", { name: "Recently shared" }));
+    const received = within(
+      main.getByRole("region", { name: "Recently received" }),
+    );
+
+    await sent.findByText("Sent 4.txt");
+    expect(
+      overview.getAllByRole("definition").map((stat) => stat.textContent),
+    ).toEqual(["5", "4", "5"]);
+    expect(sent.getAllByRole("listitem")).toHaveLength(3);
+    expect(sent.getAllByRole("listitem")[0].textContent).toContain(
+      "Sent 4.txt",
+    );
+    expect(sent.queryByText("Sent 1.txt")).toBeNull();
+    expect(await received.findAllByRole("listitem")).toHaveLength(3);
+    expect(received.queryByText("Received 1.txt")).toBeNull();
+
+    const previousSent = sent.getByRole("button", { name: "Previous" });
+    const nextSent = sent.getByRole("button", { name: "Next" });
+    expect(previousSent.getAttribute("aria-disabled")).toBe("true");
+    await user.click(nextSent);
+    expect(sent.getByText("Page 2 / 2")).toBeTruthy();
+    expect(sent.getByText("Sent 1.txt")).toBeTruthy();
+    expect(sent.getAllByRole("listitem")).toHaveLength(1);
+    expect(nextSent.getAttribute("aria-disabled")).toBe("true");
+    expect(received.getByText("Page 1 / 2")).toBeTruthy();
+
+    await user.click(received.getByRole("button", { name: "Next" }));
+    expect(received.getByText("Received 1.txt")).toBeTruthy();
+    expect(received.getAllByRole("listitem")).toHaveLength(2);
+    await user.click(previousSent);
+    expect(sent.getByText("Sent 4.txt")).toBeTruthy();
+    expect(received.getByText("Page 2 / 2")).toBeTruthy();
+    expect(api.get.mock.calls.map(([path]) => path)).toEqual([
+      "/files",
+      "/files/shared-with-me",
+    ]);
+  });
+
   it("loads Activity in pages of ten and stops after the last page", async () => {
     const nextPage = Promise.withResolvers();
     api.get
@@ -693,7 +1076,7 @@ describe("account API integration", () => {
     const main = openPage("/activity");
     expect(await main.findAllByText("File upload")).toHaveLength(10);
     expect(api.get).toHaveBeenLastCalledWith(
-      "/audit-logs",
+      "/audit-logs/activity",
       expect.objectContaining({ params: { page: 1, limit: 10 } }),
     );
     const next = main.getByRole("button", { name: "Next" });
@@ -702,7 +1085,7 @@ describe("account API integration", () => {
     expect(main.getAllByText("File upload")).toHaveLength(10);
     await waitFor(() =>
       expect(api.get).toHaveBeenLastCalledWith(
-        "/audit-logs",
+        "/audit-logs/activity",
         expect.objectContaining({ params: { page: 2, limit: 10 } }),
       ),
     );
@@ -725,12 +1108,60 @@ describe("account API integration", () => {
     await user.click(next);
     expect(await main.findAllByText("File deleted")).toHaveLength(2);
     expect(api.get).toHaveBeenLastCalledWith(
-      "/audit-logs",
+      "/audit-logs/activity",
       expect.objectContaining({ params: { page: 3, limit: 10 } }),
     );
     expect(next.getAttribute("aria-disabled")).toBe("true");
     await user.click(next);
     expect(api.get).toHaveBeenCalledTimes(3);
+  });
+
+  it("shows access grants, changes, revocations, and expiry in personal activity", async () => {
+    const actions = [
+      "SHARE_CREATE",
+      "SHARE_UPDATE",
+      "SHARE_REVOKE",
+      "SHARE_EXPIRED",
+      "LINK_EXPIRED",
+    ];
+    api.get.mockResolvedValueOnce({
+      data: {
+        logs: actions
+          .map((action) => ({
+            ...log,
+            id: action,
+            action,
+            resourceType: action === "LINK_EXPIRED" ? "link" : "share",
+            direction: action === "LINK_EXPIRED" ? "own" : "received",
+            fileName: "Shared notes.txt",
+            personName: action === "LINK_EXPIRED" ? null : "Maya Patel",
+          }))
+          .concat({
+            ...log,
+            id: "outgoing-revocation",
+            action: "SHARE_REVOKE",
+            resourceType: "share",
+            direction: "own",
+            fileName: "Sprint notes.pdf",
+            personName: "Alex Chen",
+          }),
+        pagination: { page: 1, totalPages: 1 },
+      },
+    });
+    const main = openPage("/activity");
+    const table = within(await main.findByRole("table"));
+
+    expect(table.getByText("File access granted to you")).toBeTruthy();
+    expect(table.getByText("Your file access changed")).toBeTruthy();
+    expect(table.getByText("Your file access was revoked")).toBeTruthy();
+    expect(table.getByText("Your file access expired")).toBeTruthy();
+    expect(table.getByText("Share link expired")).toBeTruthy();
+    expect(table.getAllByText("Shared notes.txt")).toHaveLength(5);
+    expect(table.getAllByText("From Maya Patel")).toHaveLength(4);
+    const outgoing = within(table.getByText("Access revoked").closest("tr"));
+    expect(outgoing.getByText("Sprint notes.pdf")).toBeTruthy();
+    expect(outgoing.getByText("To Alex Chen")).toBeTruthy();
+    expect(table.getAllByText("Expired")).toHaveLength(2);
   });
 
   it("shows an activity spinner, readable action labels, and the weekday without resource IDs", async () => {
@@ -753,7 +1184,12 @@ describe("account API integration", () => {
     resolve({
       data: {
         logs: [
-          { ...log, createdAt, resourceId: "private-file-id" },
+          {
+            ...log,
+            createdAt,
+            resourceId: "private-file-id",
+            fileName: "Quarterly report.pdf",
+          },
           { ...log, id: "login", action: "AUTH_SIGN_IN", resourceType: "auth" },
           {
             ...log,
@@ -774,6 +1210,7 @@ describe("account API integration", () => {
     expect(table.getByText("Sign up")).toBeTruthy();
     expect(table.getByText("File")).toBeTruthy();
     const row = within(table.getByText("File upload").closest("tr"));
+    expect(row.getByText("Quarterly report.pdf")).toBeTruthy();
     expect(row.getByText(new RegExp(weekday)).closest("time").dateTime).toBe(
       createdAt,
     );

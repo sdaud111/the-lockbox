@@ -1,0 +1,115 @@
+import { useEffect, useEffectEvent, useState } from "react";
+import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import viewerStyles from "@files-preview-app/preview-file/styles.css?inline";
+import { siteContent } from "../config/siteContent";
+import Loader from "./Loader";
+
+const { files: copy } = siteContent;
+
+const frameDocument = `<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src blob: data:; font-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"></head><body></body></html>`;
+
+const renderers = {
+  ".pdf": "pdfPlugin",
+  ".docx": "docxPlugin",
+  ".xlsx": "excelPlugin",
+  ".pptx": "pptxPlugin",
+  ".txt": "codePlugin",
+  ".csv": "csvPlugin",
+  ".jpeg": "mediaPlugin",
+  ".png": "mediaPlugin",
+  ".webp": "mediaPlugin",
+  ".gif": "mediaPlugin",
+};
+
+// Renders the allowlisted type in a sandbox with document scripts disabled.
+export default function DocumentViewer({ blob, file, extension, onError }) {
+  const [frame, setFrame] = useState(null);
+  const [ready, setReady] = useState(false);
+  const reportError = useEffectEvent(onError);
+
+  useEffect(() => {
+    if (!frame) return;
+    let active = true;
+    let viewer;
+    const stylesheet = frame.createElement("style");
+    const root = document.documentElement;
+    const accent = getComputedStyle(root).getPropertyValue("--site-accent");
+    frame.documentElement.style.setProperty("--lockbox-preview-accent", accent);
+    stylesheet.textContent = `${viewerStyles}
+html, body { height: 100%; margin: 0; }
+.fp-viewer { --fp-accent: var(--lockbox-preview-accent); }`;
+    frame.head.append(stylesheet);
+
+    // Keep document links from navigating the embedded viewer.
+    function blockNavigation(event) {
+      if (event.target.closest?.("a")) event.preventDefault();
+    }
+    frame.addEventListener("click", blockNavigation, true);
+    frame.addEventListener("auxclick", blockNavigation, true);
+
+    // Loads the renderers only after the preview opens.
+    async function render() {
+      try {
+        window.__PDF_WORKER_SRC__ = pdfWorker;
+        const preview = await import("@files-preview-app/preview-file");
+        if (!active) return;
+        viewer = new preview.FilePreviewViewer({ autoRegisterDefaults: false });
+        viewer.registerPlugin(preview[renderers[extension]]());
+        await viewer.preview(frame.body, blob, {
+          metadata: {
+            extension,
+            mimeType: file.mimeType,
+            name: file.originalName,
+          },
+          theme: root.classList.contains("dark") ? "dark" : "light",
+          showFileName: false,
+          toolbar: {
+            download: false,
+            print: false,
+            openWindow: false,
+            copy: false,
+          },
+        });
+        if (active) setReady(true);
+      } catch (error) {
+        if (!active) return;
+        if (error?.name === "PasswordException") {
+          reportError(copy.previewPassword);
+        } else {
+          reportError(
+            extension === ".pdf" ? copy.previewPdfError : copy.previewError,
+          );
+        }
+      }
+    }
+
+    void render();
+    return () => {
+      active = false;
+      viewer?.destroy();
+      stylesheet.remove();
+      frame.removeEventListener("click", blockNavigation, true);
+      frame.removeEventListener("auxclick", blockNavigation, true);
+    };
+  }, [frame, blob, extension, file.mimeType, file.originalName]);
+
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-foreground/10 bg-field">
+      {!ready && (
+        <div className="absolute inset-0 grid place-items-center">
+          <Loader label={siteContent.files.loading} />
+        </div>
+      )}
+      <iframe
+        title={siteContent.files.preview}
+        sandbox="allow-same-origin"
+        srcDoc={frameDocument}
+        referrerPolicy="no-referrer"
+        onLoad={(event) => setFrame(event.currentTarget.contentDocument)}
+        className={`block h-[72dvh] min-h-80 w-full ${ready ? "" : "invisible"}`}
+      />
+    </div>
+  );
+}

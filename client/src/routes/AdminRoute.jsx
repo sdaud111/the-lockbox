@@ -5,7 +5,7 @@ export default function AdminRoute() {
   const { user, isPending } = useAuth();
   const location = useLocation();
 
-  if (isPending) {
+  if (isPending && !user) {
     return null;
   }
 

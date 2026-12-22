@@ -21,13 +21,24 @@ const styles = {
 };
 
 // Renders a labeled account form field with consistent input styling.
-export function AuthField({ id, label, ...inputProps }) {
+export function AuthField({ id, label, hint, ...inputProps }) {
   return (
     <div className={styles.field}>
       <label htmlFor={id} className={styles.label}>
         {label}
       </label>
-      <input id={id} name={id} className={styles.input} {...inputProps} />
+      <input
+        id={id}
+        name={id}
+        className={styles.input}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        {...inputProps}
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="text-sm text-muted">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -35,6 +46,8 @@ export function AuthField({ id, label, ...inputProps }) {
 // Shares the account panel, email form, and Google action across both routes.
 export default function Auth({
   title,
+  description,
+  redirectTo,
   submitLabel = title,
   onSubmit,
   loading,
@@ -65,6 +78,7 @@ export default function Auth({
           <h1 id="auth-heading" className={styles.title}>
             {title}
           </h1>
+          {description && <p className="text-sm text-muted">{description}</p>}
         </header>
 
         <form className={styles.form} onSubmit={submit} aria-busy={loading}>
@@ -77,6 +91,7 @@ export default function Auth({
 
         <div className={styles.separator}>{siteContent.auth.separator}</div>
         <GoogleLoginButton
+          redirectTo={redirectTo}
           disabled={loading}
           onLoadingChange={setGoogleLoading}
         />

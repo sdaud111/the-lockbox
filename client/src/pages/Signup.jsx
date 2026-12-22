@@ -5,6 +5,9 @@ import { useAuth } from "../context/useAuth";
 import { useErrorNotice } from "../context/useNotice";
 import Auth, { AuthField } from "../components/Auth";
 import { siteContent } from "../config/siteContent";
+import { authFailureMessage } from "../utils/authMessages";
+
+const { signup } = siteContent.auth;
 
 // Creates an account and redirects when the session becomes available.
 export default function Signup() {
@@ -18,7 +21,7 @@ export default function Signup() {
 
   // Sign-up signs the user in automatically; redirect once the session loads.
   if (user) {
-    return <Navigate to="/home" replace />;
+    return <Navigate to={siteContent.profile.href} replace />;
   }
 
   const handleSubmit = async (e) => {
@@ -32,9 +35,18 @@ export default function Signup() {
         password,
         name,
       });
-      if (error) showError(siteContent.auth.signup.error);
+      if (error)
+        showError(
+          authFailureMessage(error, "signup"),
+          undefined,
+          signup.errorHeading,
+        );
     } catch {
-      showError(siteContent.auth.signup.error);
+      showError(
+        siteContent.auth.connectionError,
+        undefined,
+        signup.errorHeading,
+      );
     } finally {
       setLoading(false);
     }
@@ -42,8 +54,9 @@ export default function Signup() {
 
   return (
     <Auth
-      title={siteContent.auth.signup.heading}
-      submitLabel={siteContent.auth.signup.submitLabel}
+      title={signup.heading}
+      description={signup.description}
+      submitLabel={signup.submitLabel}
       onSubmit={handleSubmit}
       loading={loading}
       wide
@@ -75,6 +88,8 @@ export default function Signup() {
         value={password}
         onChange={(event) => setPassword(event.target.value)}
         minLength={8}
+        maxLength={128}
+        hint={siteContent.auth.passwordLength}
         required
       />
     </Auth>

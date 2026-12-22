@@ -1,6 +1,5 @@
 import { useId } from "react";
 import { siteContent } from "../config/siteContent";
-import { useAuth } from "../context/useAuth";
 import { useApiQuery } from "../hooks/useApi";
 import FileActions from "./FileActions";
 import Loader from "./Loader";
@@ -77,15 +76,10 @@ function FileSummary({ file, received }) {
 }
 
 // Lists either the user's owned files or their active incoming shares.
-export default function FileWorkspace({
-  uploadVersion,
-  received = false,
-  className = "",
-}) {
+export default function FileWorkspace({ received = false, className = "" }) {
   const heading = useId();
-  const { user } = useAuth();
   const query = useApiQuery(received ? "/files/shared-with-me" : "/files", {
-    version: JSON.stringify([user?.id, uploadVersion]),
+    fallback: received ? siteContent.apiErrors.sharedLoad : undefined,
   });
   const files = query.data?.files;
 
@@ -107,11 +101,11 @@ export default function FileWorkspace({
         </p>
       )}
       {files?.length > 0 && (
-        <ul className="divide-y divide-foreground/10 rounded-xl border border-foreground/10 bg-field/50">
+        <ul className="workspace-list">
           {files.map((file) => (
             <li
               key={received ? file.shareId : file.id}
-              className="min-w-0 px-3 py-3 sm:px-4"
+              className="workspace-list-item"
             >
               <FileActions
                 file={file}
@@ -119,7 +113,9 @@ export default function FileWorkspace({
                 path={`/files/${file.id}`}
                 summary={<FileSummary file={file} received={received} />}
                 onDelete={received ? undefined : query.refresh}
-                onUnavailable={received ? query.refresh : undefined}
+                onUnavailable={
+                  received ? () => query.refresh({ discard: true }) : undefined
+                }
               />
             </li>
           ))}

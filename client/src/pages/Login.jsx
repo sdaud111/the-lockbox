@@ -5,19 +5,28 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { useErrorNotice } from "../context/useNotice";
 import { siteContent } from "../config/siteContent";
+import { authFailureMessage } from "../utils/authMessages";
 
-const DEFAULT_REDIRECT = "/home";
+const { login } = siteContent.auth;
 
-// Only allow in-app absolute paths ("/home"), never "//host" or full URLs.
+// Uses Profile as the default and validates any return path against this origin.
 function getRedirectPath(from) {
   if (
     typeof from === "string" &&
     from.startsWith("/") &&
     !from.startsWith("//")
   ) {
-    return from;
+    try {
+      const origin = window.location.origin;
+      const target = new URL(from, origin);
+      if (target.origin === origin) {
+        return `${target.pathname}${target.search}${target.hash}`;
+      }
+    } catch {
+      // Use the Profile fallback for a malformed return path.
+    }
   }
-  return DEFAULT_REDIRECT;
+  return siteContent.profile.href;
 }
 
 // Signs in with email and redirects when the session becomes available.
@@ -51,13 +60,17 @@ export default function Login() {
       });
       if (error) {
         showError(
-          error.code === "INVALID_EMAIL_OR_PASSWORD" || error.status === 401
-            ? siteContent.auth.login.credentials
-            : siteContent.auth.login.error,
+          authFailureMessage(error, "login"),
+          undefined,
+          login.errorHeading,
         );
       }
     } catch {
-      showError(siteContent.auth.login.error);
+      showError(
+        siteContent.auth.connectionError,
+        undefined,
+        login.errorHeading,
+      );
     } finally {
       setLoading(false);
     }
@@ -65,7 +78,9 @@ export default function Login() {
 
   return (
     <Auth
-      title={siteContent.auth.login.heading}
+      title={login.heading}
+      description={login.description}
+      redirectTo={from}
       onSubmit={handleSubmit}
       loading={loading}
     >

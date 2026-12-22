@@ -49,6 +49,7 @@ function buildShareWithOwner(overrides = {}) {
     revokedAt: null,
     createdAt: "2026-12-06T10:00:00.000Z",
     ownerId: OWNER.id,
+    fileName: "report.pdf",
     ...overrides,
   };
 }
@@ -379,6 +380,7 @@ describe("POST /api/files/:id/shares", () => {
 
     assert.equal(audits.length, 1);
     assert.equal(audits[0].action, "SHARE_CREATE");
+    assert.equal(audits[0].details.fileName, "report.pdf");
     assert.equal(audits[0].resourceType, "share");
     assert.equal(audits[0].resourceId, SHARE_ID);
     assert.equal(audits[0].success, true);
@@ -573,6 +575,7 @@ describe("PATCH /api/shares/:id", () => {
     });
     assert.equal(audits.length, 1);
     assert.equal(audits[0].action, "SHARE_UPDATE");
+    assert.equal(audits[0].details.fileName, "report.pdf");
     assert.equal(audits[0].resourceType, "share");
     assert.equal(audits[0].resourceId, SHARE_ID);
   });
@@ -712,6 +715,7 @@ describe("DELETE /api/shares/:id", () => {
     assert.ok(capturedSet.updatedAt instanceof Date);
     assert.equal(audits.length, 1);
     assert.equal(audits[0].action, "SHARE_REVOKE");
+    assert.equal(audits[0].details.fileName, "report.pdf");
     assert.equal(audits[0].actorUserId, OWNER.id);
     assert.equal(audits[0].resourceType, "share");
     assert.equal(audits[0].resourceId, SHARE_ID);

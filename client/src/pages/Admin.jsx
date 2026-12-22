@@ -5,6 +5,7 @@ import Button from "../components/Button";
 import Pagination from "../components/Pagination";
 import QueryNotice from "../components/QueryNotice";
 import { siteContent } from "../config/siteContent";
+import { useInvalidateApiReads } from "../context/apiReads";
 import { useAuth } from "../context/useAuth";
 import { useSuccessNotice } from "../context/useNotice";
 import { useApiAction, useApiError } from "../hooks/useApi";
@@ -20,7 +21,7 @@ export default function Admin() {
     search: "",
     trigger: null,
   });
-  const [revision, setRevision] = useState(0);
+  const invalidate = useInvalidateApiReads();
   const [accounts, setAccounts] = useState(null);
   const showSuccess = useSuccessNotice();
   const { pending, busy, run } = useApiAction();
@@ -58,7 +59,7 @@ export default function Admin() {
   // Reloads the list and the audit log after an admin operation.
   function refreshAfterChange(trigger) {
     setRequest((previous) => ({ ...previous, trigger }));
-    setRevision((previous) => previous + 1);
+    invalidate?.([siteContent.activity.apiPath, "/admin/audit-logs"]);
   }
 
   // Retries the current user query without changing its filters or page.
@@ -255,7 +256,7 @@ export default function Admin() {
           </>
         )}
       </section>
-      <AuditLog admin version={revision} />
+      <AuditLog admin />
     </section>
   );
 }

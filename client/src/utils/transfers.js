@@ -12,9 +12,20 @@ export const previewTypesByExtension = Object.freeze({
   ".gif": "image/gif",
   ".txt": "text/plain",
   ".csv": "text/csv",
+  ".pdf": "application/pdf",
+  ".docx":
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".pptx":
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 });
 
-export const previewMimeTypes = new Set(Object.values(previewTypesByExtension));
+export const previewExtensions = new Map(
+  Object.entries(previewTypesByExtension).map(([extension, type]) => [
+    type,
+    extension,
+  ]),
+);
 
 // Formats file sizes using the same units as the upload limit.
 export function formatFileSize(bytes) {

@@ -47,6 +47,7 @@ function buildLinkWithOwner(overrides = {}) {
     fileId: FILE_ID,
     revokedAt: null,
     ownerId: OWNER.id,
+    fileName: "report.pdf",
     ...overrides,
   };
 }
@@ -346,6 +347,7 @@ describe("POST /api/files/:id/links", () => {
 
     assert.equal(insertedAudits.length, 1);
     assert.equal(insertedAudits[0].action, "LINK_CREATE");
+    assert.equal(insertedAudits[0].details.fileName, "report.pdf");
     assert.equal(insertedAudits[0].resourceType, "link");
     assert.equal(insertedAudits[0].resourceId, LINK_ID);
     assert.equal(insertedAudits[0].success, true);
@@ -491,6 +493,9 @@ describe("DELETE /api/links/:id", () => {
     assert.equal(audits[0].resourceType, "link");
     assert.equal(audits[0].resourceId, LINK_ID);
     assert.equal(audits[0].success, true);
-    assert.deepEqual(audits[0].details, { fileId: FILE_ID });
+    assert.deepEqual(audits[0].details, {
+      fileId: FILE_ID,
+      fileName: "report.pdf",
+    });
   });
 });

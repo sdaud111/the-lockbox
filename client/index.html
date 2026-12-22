@@ -7,15 +7,18 @@
     <title>The Lockbox</title>
     <script>
       (() => {
+        const root = document.documentElement;
         let isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
         try {
           const theme = localStorage.getItem("theme");
           if (theme === "light" || theme === "dark") isDark = theme === "dark";
+          if (localStorage.getItem("accent") === "blue")
+            root.dataset.accent = "blue";
         } catch {
           // Keep the system preference when storage is restricted.
         }
 
-        document.documentElement.classList.toggle("dark", isDark);
+        root.classList.toggle("dark", isDark);
       })();
     </script>
   </head>

@@ -25,7 +25,10 @@ export default class RouteErrorBoundary extends Component {
         <div>
           <Button
             variant="plain"
-            onClick={() => this.setState({ failed: false })}
+            onClick={() => {
+              this.props.onRetry?.();
+              this.setState({ failed: false });
+            }}
           >
             {siteContent.files.retry}
           </Button>

@@ -1,6 +1,7 @@
 import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
+import { PgDialect } from "drizzle-orm/pg-core";
 import app from "../app.js";
 import { auth } from "../auth.js";
 import { db } from "../db/index.js";
@@ -238,6 +239,102 @@ describe("GET /api/audit-logs", () => {
     assert.equal(calls.page.joinedTable, null);
     assert.ok(calls.count.whereClause);
     assert.ok(calls.page.whereClause);
+  });
+});
+
+describe("GET /api/audit-logs/activity", () => {
+  it("requires authentication and rejects invalid pagination before reading", async () => {
+    const execute = mock.method(db, "execute");
+    mockSession(null);
+    const denied = await request(app).get("/api/audit-logs/activity");
+    assert.equal(denied.status, 401);
+
+    mock.restoreAll();
+    mockSession();
+    const validate = mock.method(db, "execute");
+    const invalid = await request(app).get("/api/audit-logs/activity?limit=0");
+    assert.equal(invalid.status, 400);
+    assert.equal(execute.mock.callCount(), 0);
+    assert.equal(validate.mock.callCount(), 0);
+  });
+
+  it("returns recipient events and expiry entries scoped to the account", async () => {
+    mockSession();
+    const incoming = buildAuditLogRow({
+      action: "SHARE_REVOKE",
+      resourceType: "share",
+      direction: "received",
+      fileName: "report.pdf",
+      personName: "File sender",
+      actorUserId: null,
+      ipAddress: null,
+      userAgent: null,
+      details: null,
+    });
+    const expired = {
+      ...incoming,
+      id: "link-expired:550e8400-e29b-41d4-a716-446655440000",
+      action: "LINK_EXPIRED",
+      resourceType: "link",
+      direction: "own",
+      personName: null,
+    };
+    const outgoing = buildAuditLogRow({
+      id: "880e8400-e29b-41d4-a716-446655440003",
+      action: "SHARE_CREATE",
+      resourceType: "share",
+      direction: "own",
+      fileName: "report.pdf",
+      personName: "File recipient",
+    });
+    const execute = mock.method(db, "execute", async () =>
+      [incoming, expired, outgoing].map((row) => ({
+        ...row,
+        createdAt: "2026-12-20 12:00:00+00",
+        total: "12",
+      })),
+    );
+
+    const res = await request(app).get(
+      "/api/audit-logs/activity?userId=someone-else&page=2&limit=10",
+    );
+
+    assert.equal(res.status, 200);
+    assert.equal(res.headers["cache-control"], "no-store");
+    assert.deepEqual(res.body, {
+      logs: [incoming, expired, outgoing],
+      pagination: { page: 2, limit: 10, total: 12, totalPages: 2 },
+    });
+    const { sql, params } = new PgDialect().sqlToQuery(
+      execute.mock.calls[0].arguments[0],
+    );
+    assert.deepEqual(params.slice(-2), [10, 10]);
+    assert.ok(params.slice(0, -2).every((param) => param === REGULAR_USER.id));
+    assert.match(sql, /SHARE_CREATE.*SHARE_UPDATE.*SHARE_REVOKE/);
+    assert.match(sql, /shared_with_user_id = \$\d+/);
+    assert.match(sql, /link\.revoked_at > link\.expires_at/);
+    assert.match(
+      sql,
+      /coalesce\(audit\.details ->> 'fileName', file\.original_name\)/,
+    );
+    assert.match(sql, /left join files file on audit\.success/);
+    assert.match(sql, /left join "user" person on audit\.success/);
+    assert.match(
+      sql,
+      /when audit\.actor_user_id = \$\d+ then audit\.details ->> 'sharedWithUserId'\s+else audit\.actor_user_id/,
+    );
+  });
+
+  it("retains the total when the requested page has no rows", async () => {
+    mockSession();
+    mock.method(db, "execute", async () => [{ id: null, total: "12" }]);
+
+    const res = await request(app).get("/api/audit-logs/activity?page=9");
+
+    assert.deepEqual(res.body, {
+      logs: [],
+      pagination: { page: 9, limit: 20, total: 12, totalPages: 1 },
+    });
   });
 });
 

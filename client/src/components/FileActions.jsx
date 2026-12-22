@@ -1,21 +1,21 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { generatePath } from "react-router-dom";
 import {
   FiCheckCircle,
   FiCopy,
   FiDownload,
   FiEye,
-  FiEyeOff,
   FiTrash2,
   FiUsers,
 } from "react-icons/fi";
 import api from "../../lib/axios";
 import { siteContent } from "../config/siteContent";
+import { useInvalidateApiReads } from "../context/apiReads";
 import { useSuccessNotice } from "../context/useNotice";
 import { useApiAction } from "../hooks/useApi";
-import { previewMimeTypes, saveFile } from "../utils/transfers";
+import { previewExtensions, saveFile } from "../utils/transfers";
 import Button from "./Button";
-import FileAccess from "./FileAccess";
-import FilePreview from "./FilePreview";
+import FileRow from "./FileRow";
 import IconAction from "./IconAction";
 
 const { files: copy, apiErrors } = siteContent;
@@ -41,25 +41,29 @@ function DeleteFileDialog({ filename, loading, onConfirm, onClose }) {
       }}
       className="workspace-dialog h-fit max-w-lg"
     >
-      <div className="grid gap-3">
-        <span className="grid size-11 place-items-center rounded-xl bg-accent/10 text-accent">
-          <FiTrash2 aria-hidden="true" className="size-6" />
-        </span>
-        <h2 id={heading} className="type-card-title text-accent">
-          {copy.remove}
-        </h2>
+      <div className="grid gap-4">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent">
+            <FiTrash2 aria-hidden="true" className="size-6" />
+          </span>
+          <h2 id={heading} className="type-card-title text-accent">
+            {copy.remove}
+          </h2>
+        </div>
         <div id={details} className="grid gap-2">
-          <p className="font-medium wrap-anywhere">{filename}</p>
+          <p className="rounded-xl border border-foreground/10 bg-field p-3 font-medium wrap-anywhere">
+            {filename}
+          </p>
           <p className="type-card-copy">{copy.confirmDelete}</p>
         </div>
-        <div className="mt-2 flex flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-foreground/10 pt-4">
           <Button
             compact
-            variant="plain"
+            variant="quiet"
             disabled={loading}
             onClick={() => dialog.current.close()}
           >
-            {copy.cancelDelete}
+            {copy.cancel}
           </Button>
           <Button
             compact
@@ -80,19 +84,19 @@ export default function FileActions({
   file,
   permission,
   path,
+  previewTo = generatePath(copy.previewHref, { fileId: file.id }),
   publicAccess = false,
   summary,
   onDelete,
   onUnavailable,
 }) {
-  const [preview, setPreview] = useState(null);
-  const [showAccess, setShowAccess] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const showSuccess = useSuccessNotice();
+  const invalidate = useInvalidateApiReads();
   const { pending, busy, run } = useApiAction(publicAccess);
   const owner = permission === "owner";
   const canDownload = owner || permission === "download";
-  const canPreview = previewMimeTypes.has(file.mimeType);
+  const canPreview = previewExtensions.has(file.mimeType);
   const binaryOptions = {
     responseType: "blob",
     withCredentials: !publicAccess,
@@ -110,24 +114,8 @@ export default function FileActions({
           throw failure;
         }
       },
-      { id: name, fallback },
+      { id: name, fallback, audit: name !== "copy" },
     );
-  }
-
-  // Requests verified bytes through the preview endpoint.
-  function togglePreview() {
-    if (preview) {
-      setPreview(null);
-      return;
-    }
-    runFileAction("preview", async () => {
-      const { data } = await api.get(`${path}/preview`, binaryOptions);
-      if (file.mimeType.startsWith("text/")) {
-        setPreview({ text: await data.text() });
-      } else {
-        setPreview({ blob: new Blob([data], { type: file.mimeType }) });
-      }
-    });
   }
 
   // Saves the plaintext attachment with its stored file name.
@@ -171,6 +159,10 @@ export default function FileActions({
       } finally {
         close();
       }
+      invalidate?.(
+        [path, `${path}/shares`, `${path}/links`, "/files/shared-with-me"],
+        true,
+      );
       onDelete();
     });
   }
@@ -178,68 +170,59 @@ export default function FileActions({
   return (
     <div className="grid gap-3">
       {summary ? (
-        <div className="grid min-w-0 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-          {summary}
-          <div
-            role="group"
-            aria-label={copy.actions}
-            className="flex flex-wrap items-center gap-1.5"
-          >
+        <FileRow summary={summary}>
+          <IconAction
+            label={copy.preview}
+            hint={canPreview ? copy.previewInTab : apiErrors.unsupportedPreview}
+            icon={FiEye}
+            disabled={busy || !canPreview}
+            leading
+            to={previewTo}
+            newTab
+          />
+          {canDownload && (
             <IconAction
-              label={preview ? copy.closePreview : copy.preview}
-              hint={canPreview ? undefined : apiErrors.unsupportedPreview}
-              icon={preview ? FiEyeOff : FiEye}
-              loading={pending === "preview"}
-              disabled={busy || !canPreview}
-              expanded={Boolean(preview)}
+              label={copy.download}
+              icon={FiDownload}
+              loading={pending === "download"}
+              disabled={busy}
               leading
-              onClick={togglePreview}
+              onClick={download}
             />
-            {canDownload && (
+          )}
+          {owner && (
+            <>
               <IconAction
-                label={copy.download}
-                icon={FiDownload}
-                loading={pending === "download"}
+                label={copy.manage}
+                icon={FiUsers}
                 disabled={busy}
-                leading
-                onClick={download}
+                to={generatePath(copy.accessHref, { fileId: file.id })}
               />
-            )}
-            {owner && (
-              <>
-                <IconAction
-                  label={copy.manage}
-                  icon={FiUsers}
-                  disabled={busy}
-                  hasPopup="dialog"
-                  onClick={() => setShowAccess(true)}
-                />
-                <IconAction
-                  label={copy.copyHash}
-                  icon={FiCopy}
-                  loading={pending === "copy"}
-                  disabled={busy}
-                  onClick={copyHash}
-                />
-                <IconAction
-                  label={copy.verify}
-                  icon={FiCheckCircle}
-                  loading={pending === "verify"}
-                  disabled={busy}
-                  onClick={verify}
-                />
-                <IconAction
-                  label={copy.remove}
-                  icon={FiTrash2}
-                  loading={pending === "delete"}
-                  disabled={busy}
-                  hasPopup="dialog"
-                  onClick={() => setConfirmDelete(true)}
-                />
-              </>
-            )}
-          </div>
-        </div>
+              <IconAction
+                label={copy.copyHash}
+                icon={FiCopy}
+                loading={pending === "copy"}
+                disabled={busy}
+                onClick={copyHash}
+              />
+              <IconAction
+                label={copy.verify}
+                icon={FiCheckCircle}
+                loading={pending === "verify"}
+                disabled={busy}
+                onClick={verify}
+              />
+              <IconAction
+                label={copy.remove}
+                icon={FiTrash2}
+                loading={pending === "delete"}
+                disabled={busy}
+                hasPopup="dialog"
+                onClick={() => setConfirmDelete(true)}
+              />
+            </>
+          )}
+        </FileRow>
       ) : (
         <div className="flex flex-wrap gap-2">
           {canPreview && (
@@ -247,11 +230,10 @@ export default function FileActions({
               compact
               variant="plain"
               icon={<FiEye />}
-              loading={pending === "preview"}
-              disabled={busy}
-              onClick={togglePreview}
+              to={previewTo}
+              newTab
             >
-              {preview ? copy.closePreview : copy.preview}
+              {copy.preview}
             </Button>
           )}
           {canDownload && (
@@ -270,14 +252,6 @@ export default function FileActions({
       )}
       {!summary && !canPreview && (
         <p className="text-sm text-muted">{copy.previewNote}</p>
-      )}
-      {preview && <FilePreview name={file.originalName} {...preview} />}
-      {showAccess && (
-        <FileAccess
-          path={path}
-          filename={file.originalName}
-          onClose={() => setShowAccess(false)}
-        />
       )}
       {confirmDelete && (
         <DeleteFileDialog

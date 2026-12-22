@@ -95,6 +95,7 @@ async function findShareWithOwner(shareId) {
       revokedAt: fileShares.revokedAt,
       createdAt: fileShares.createdAt,
       ownerId: files.ownerId,
+      fileName: files.originalName,
     })
     .from(fileShares)
     .innerJoin(files, eq(fileShares.fileId, files.id))
@@ -225,6 +226,7 @@ export async function createOrUpdateShare(req, res) {
     success: true,
     details: {
       fileId: file.id,
+      fileName: file.originalName,
       sharedWithUserId: recipient.id,
       permission: share.permission,
       expiresAt: share.expiresAt,
@@ -295,6 +297,7 @@ export async function updateShare(req, res) {
     success: true,
     details: {
       fileId: updated.fileId,
+      fileName: existing.fileName,
       sharedWithUserId: updated.sharedWithUserId,
       permission: updated.permission,
       expiresAt: updated.expiresAt,
@@ -340,6 +343,7 @@ export async function revokeShare(req, res) {
     success: true,
     details: {
       fileId: revoked.fileId,
+      fileName: existing.fileName,
       sharedWithUserId: revoked.sharedWithUserId,
     },
   });

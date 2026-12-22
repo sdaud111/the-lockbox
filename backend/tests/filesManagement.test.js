@@ -118,7 +118,7 @@ describe("GET /api/files", () => {
     assert.equal(select.mock.callCount(), 0);
   });
 
-  it("returns owned files using only PUBLIC_FILE_COLUMNS", async () => {
+  it("returns public file metadata and the latest active sharing date", async () => {
     mockSession({ id: "user-123", role: "user" });
     let capturedSelection;
     const rows = [
@@ -130,6 +130,7 @@ describe("GET /api/files", () => {
         sha256: "a".repeat(64),
         isEncrypted: true,
         createdAt: "2026-12-05T10:00:00.000Z",
+        lastSharedAt: "2026-12-06T10:00:00.000Z",
       },
     ];
 
@@ -148,10 +149,10 @@ describe("GET /api/files", () => {
 
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, { files: rows });
-    assert.deepEqual(
-      Object.keys(capturedSelection),
-      Object.keys(PUBLIC_FILE_COLUMNS),
-    );
+    assert.deepEqual(Object.keys(capturedSelection), [
+      ...Object.keys(PUBLIC_FILE_COLUMNS),
+      "lastSharedAt",
+    ]);
     for (const hidden of HIDDEN_FIELDS) {
       assert.equal(hidden in capturedSelection, false);
     }

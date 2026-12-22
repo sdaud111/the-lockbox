@@ -20,6 +20,7 @@ import {
 const siteName = "The Lockbox";
 const loginLabel = "Login";
 const signupLabel = "Sign up";
+const profileHref = "/profile";
 
 export const siteContent = {
   name: siteName,
@@ -28,6 +29,8 @@ export const siteContent = {
   homeHref: "/",
   homeLabel: siteName + " home",
   mainNavigationLabel: "Main navigation",
+  openMenu: "Open menu",
+  closeMenu: "Close menu",
   breadcrumbLabel: "Breadcrumb",
   footerNavigationLabel: "Footer",
   copyright: "All rights reserved.",
@@ -38,7 +41,11 @@ export const siteContent = {
     description:
       siteName +
       " is built for sending sensitive files, controlling who can access them, and following transfers from upload to receipt.",
-    workspace: { label: "Open workspace", href: "/home", loginHref: "/login" },
+    workspace: {
+      label: "Open workspace",
+      href: profileHref,
+      loginHref: "/login",
+    },
     features: { label: "Explore features", href: "#services" },
     verification: {
       caption: "Example verification record",
@@ -189,6 +196,9 @@ export const siteContent = {
   auth: {
     login: {
       heading: loginLabel,
+      description:
+        "Use the email and password or Google account you signed up with.",
+      errorHeading: "Couldn’t log in",
       error:
         "We couldn’t sign you in right now. Give it another try in a moment.",
       credentials:
@@ -197,24 +207,42 @@ export const siteContent = {
     signup: {
       heading: "Create an account",
       submitLabel: signupLabel,
+      description: "Create an account to upload and share files.",
+      errorHeading: "Couldn’t create your account",
       error:
         "We couldn’t create your account. Check your details or try signing in.",
     },
+    invalidEmail: "Enter a valid email address and try again.",
+    passwordLength: "Use a password between 8 and 128 characters.",
+    existingAccount:
+      "If you’ve used this email before, try logging in with your original sign-in method.",
+    tooManyAttempts: "Too many attempts. Wait a few minutes, then try again.",
+    connectionError:
+      "We couldn’t reach the sign-in server. Check your connection and try again.",
+    restricted:
+      "This account can’t sign in right now. Contact the site administrator for help.",
     fields: { name: "Name", email: "Email", password: "Password" },
     separator: "or",
     google: "Continue with Google",
-    googleError: "Could not start Google sign-in. Try again.",
+    googleError:
+      "Google sign-in couldn’t start. Try again, or log in with email if you set a password.",
+    googleErrorHeading: "Google sign-in unavailable",
     signout: "Sign out",
     signoutError: "Could not sign out. Try again.",
     checkingSession: "Checking your session…",
-    sessionError:
-      "We couldn’t check your session. Try refreshing the page in a moment.",
+    sessionError: "We couldn’t check your session right now.",
   },
   settings: {
     heading: "Settings",
     href: "/settings",
     appearance: "Appearance",
     appearanceNote: "Your theme is saved on this device.",
+    accent: "Accent color",
+    accentNote: "Choose a color for buttons and highlights.",
+    accentOptions: [
+      { value: "green", label: "Green" },
+      { value: "blue", label: "Blue" },
+    ],
     lightMode: { label: "Switch to light mode", icon: FiSun },
     darkMode: { label: "Switch to dark mode", icon: FiMoon },
     account: "Account",
@@ -278,11 +306,15 @@ export const siteContent = {
       uploaded: "File uploaded",
       failed: "Upload failed",
       done: "Done",
+      privateSuccess: "Only you can access this file.",
+      linkSuccess: "Send this link to the people you want to give access to.",
       shareError:
         "The upload succeeded. Check the file’s access settings to verify sharing.",
     },
   },
   apiErrors: {
+    accessLoad: "Couldn’t open access settings. Try again in a moment.",
+    sharedLoad: "Couldn’t load files shared with you. Try again in a moment.",
     load: "Could not load this information. Try again.",
     action: "Could not complete the request. Try again.",
     session: "Your session expired. Sign in again.",
@@ -294,8 +326,9 @@ export const siteContent = {
     integrity: "Could not verify file integrity.",
   },
   notices: {
-    heading: "Messages",
-    dismiss: "Dismiss message",
+    confirmation: "Confirmation",
+    information: "Information",
+    dismiss: "OK",
     pageHeading: "This page couldn’t load",
     pageError:
       "Something went wrong loading this page. You can try it again or open another page.",
@@ -303,6 +336,9 @@ export const siteContent = {
   files: {
     heading: "All Files",
     href: "/files",
+    accessHref: "/files/:fileId/access",
+    previewHref: "/files/:fileId/preview",
+    sharedPreviewHref: "/share/:token/preview",
     description: "Manage your uploads and open files shared with you.",
     owned: "My files",
     emptyOwned: "Your uploaded files will appear here.",
@@ -321,17 +357,33 @@ export const siteContent = {
     remove: "Delete file",
     confirmDelete:
       "This permanently deletes the file and revokes all access to it.",
-    cancelDelete: "Cancel",
+    cancel: "Cancel",
     preview: "Preview file",
+    previewInTab: "Open preview in a new tab",
+    previewError: "Couldn’t open this preview. Try again in a moment.",
+    previewPdfError:
+      "This PDF couldn’t be opened. Try a different copy of the file.",
+    previewPassword:
+      "This PDF is password-protected. Ask the sender for a copy you can preview.",
     closePreview: "Close preview",
     previewNote:
-      "Inline previews are available for supported images and text files.",
+      "This file type has no preview. You can download it if you have permission.",
     manage: "Manage access",
-    people: "People",
+    ownerOnly: "You can manage access for files you own.",
+    accessSummary: "File access summary",
+    activeRecipients: "Active recipients",
+    fileType: "File type",
+    fileSize: "File size",
+    linkAccessDetail: "Previews and downloads through share links",
+    currentAccess: "Current access",
+    newAccess: "New access",
+    addRecipient: "Add a recipient",
     peopleHint: "Use the email address they sign in with.",
     existingPeople: "Recipients",
     links: "Share links",
     grant: "Grant access",
+    accessActions: "Access actions",
+    editAccess: "Edit access",
     update: "Save changes",
     revoke: "Revoke access",
     accessUpdated: "Access settings saved.",
@@ -349,12 +401,33 @@ export const siteContent = {
     revoked: "Revoked",
     active: "Active",
     accessCount: "Link accesses",
-    unavailableLink: "This share link is unavailable.",
+    unavailableLink:
+      "This link may have expired, been turned off, or been copied incorrectly. Ask the sender for a new link.",
+    unavailableLinkHeading: "Link unavailable",
+    linkLoadHeading: "Couldn’t open the link",
+    linkLoadMessage:
+      "We couldn’t load this link right now. Check your connection and try again.",
     shareHeading: "Shared file",
+    sharePermission: "Your access",
+    shareViewHint: "The sender has allowed you to preview this file.",
+    shareDownloadHint:
+      "The sender has allowed you to preview or download this file.",
   },
   profile: {
     heading: "Profile",
-    description: "Account details for your Lockbox workspace.",
+    href: profileHref,
+    overview: "Profile overview",
+    description: "Your files and account settings.",
+    uploaded: "Uploaded",
+    shared: "Shared",
+    received: "Received",
+    recentUploaded: "Recently uploaded",
+    recentShared: "Recently shared",
+    recentReceived: "Recently received",
+    nothingShared: "Files with active sharing will appear here.",
+    refreshFiles: "Refresh files",
+    recentFileFilter: "Show recent files",
+    accountDetails: "Account details",
     saveName: "Save name",
     nameSaved: "Display name saved.",
     passwordHeading: "Change password",
@@ -365,6 +438,7 @@ export const siteContent = {
       "Password changes are available for accounts with an email and password sign-in.",
   },
   activity: {
+    apiPath: "/audit-logs/activity",
     heading: "Activity",
     description: "Review activity recorded for your account.",
     system: "System activity",
@@ -382,6 +456,17 @@ export const siteContent = {
     from: "From date",
     to: "To date",
     filter: "Apply filters",
+    refresh: "Refresh activity",
+    expired: "Expired",
+    linkExpired: "Share link expired",
+    accessFrom: "From",
+    accessTo: "To",
+    recipientActions: {
+      SHARE_CREATE: "File access granted to you",
+      SHARE_UPDATE: "Your file access changed",
+      SHARE_REVOKE: "Your file access was revoked",
+      SHARE_EXPIRED: "Your file access expired",
+    },
     page: "Page",
     previous: "Previous",
     next: "Next",
@@ -487,7 +572,7 @@ export const workspaceLinks = [
     label: siteContent.files.heading,
     href: siteContent.files.href,
   },
-  { id: "profile", label: siteContent.profile.heading, href: "/profile" },
+  { id: "profile", label: siteContent.profile.heading, href: profileHref },
   { id: "activity", label: siteContent.activity.heading, href: "/activity" },
 ];
 
@@ -523,6 +608,21 @@ export const breadcrumbPages = [
   ...navigationItems,
   ...authLinks,
   ...workspaceLinks,
+  {
+    href: siteContent.files.accessHref,
+    label: siteContent.files.manage,
+    parent: { href: siteContent.files.href, label: siteContent.files.heading },
+  },
+  {
+    href: siteContent.files.previewHref,
+    label: siteContent.files.preview,
+    parent: { href: siteContent.files.href, label: siteContent.files.heading },
+  },
+  {
+    href: siteContent.files.sharedPreviewHref,
+    label: siteContent.files.preview,
+  },
+  { href: "/s/:token/preview", label: siteContent.files.preview },
   ...legalLinks.map(({ href, footerLabel }) => ({
     href,
     label: footerLabel,

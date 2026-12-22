@@ -115,6 +115,8 @@ Phase T (tooling: formatting + test harness)  ✅ done
 - `services/authAudit.hooks.js`: extended `handleAuthAfterHook` for Better Auth admin routes `/admin/set-role` (`ADMIN_ROLE_CHANGE`, joining string/array roles), `/admin/ban-user` (`ADMIN_BAN_USER` with `details.operation: "ban"`, reason, expiry), and `/admin/unban-user` (`ADMIN_BAN_USER` with `details.operation: "unban"`), recording both successes and failures (`success: false`, error `code`).
 - `controllers/audit.controller.js`: `listOwnAuditLogs` (`GET /api/audit-logs`, strictly scoped to `req.user.id`, paginated) and `listAdminAuditLogs` (`GET /api/admin/audit-logs`, paginated with `LEFT JOIN user` actor summary and validated `userId`, `action`, ISO / `YYYY-MM-DD` `from`/`to` filters); both send `Cache-Control: no-store`, order by `created_at DESC, id DESC`, cap `limit` at `100`, and reject duplicate query arrays or calendar rollovers with `400`.
 - `routes/audit.routes.js` (`GET /api/audit-logs` behind `authenticate`) and `routes/admin.routes.js` (`GET /api/admin/audit-logs` behind `authenticateAdmin`), mounted in `app.js`.
+- `GET /api/audit-logs/activity` supplies recipient access events and computed expiry entries for the personal Activity page. The owned files list includes the latest active sharing timestamp for Profile.
+- Include filenames and the other party's display name on applicable personal activity entries.
 - Tests: expanded `tests/authAuditHooks.test.js` and added `tests/auditLogs.test.js` (`401`/`403`/`400`/`200`, actor summaries, date-only/ISO filters, scoping, failure resilience).
 
 ---

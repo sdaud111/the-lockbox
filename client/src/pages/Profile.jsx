@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { PiUserCircleDuotone } from "react-icons/pi";
+import { FiSave } from "react-icons/fi";
 import { authClient } from "../../lib/auth-client";
 import Button from "../components/Button";
+import ProfileOverview from "../components/ProfileOverview";
 import QueryNotice from "../components/QueryNotice";
 import { siteContent } from "../config/siteContent";
 import { useAuth } from "../context/useAuth";
@@ -82,49 +83,57 @@ export default function Profile() {
   return (
     <section
       aria-labelledby="profile-heading"
-      className="public-section mx-auto w-full max-w-3xl"
+      className="relative mx-auto grid w-[90%] gap-6 py-8"
     >
-      <div className="workspace-panel">
-        <PiUserCircleDuotone
-          aria-hidden="true"
-          className="mb-4 text-4xl text-accent"
-        />
+      <header>
         <h1 id="profile-heading" className="type-route-title">
           {profile.heading}
         </h1>
-        <p className="type-card-copy mt-2">{profile.description}</p>
-
-        <dl className="mt-7 rounded-xl border border-foreground/10 bg-field/60 p-4">
-          <div className="min-w-0">
-            <dt className="text-sm text-muted">{auth.fields.email}</dt>
-            <dd className="mt-1 font-semibold wrap-anywhere">{user.email}</dd>
-          </div>
-        </dl>
-        <form className="mt-6 grid gap-3" onSubmit={saveName}>
-          <label className="grid gap-1.5 text-sm font-semibold">
-            {auth.fields.name}
-            <input
-              key={user.name}
-              name="displayName"
-              autoComplete="name"
-              defaultValue={user.name}
-              className="workspace-input"
-              required
-              disabled={nameAction.busy}
-              pattern=".*\S.*"
-            />
-          </label>
-          <div>
-            <Button compact type="submit" loading={nameAction.busy}>
-              {profile.saveName}
-            </Button>
-          </div>
-        </form>
+        <p className="type-section-copy mt-2">{profile.description}</p>
+      </header>
+      <ProfileOverview user={user} />
+      <div className="grid auto-rows-fr gap-5 lg:grid-cols-2">
         <section
-          className="mt-7 grid gap-3 border-t border-foreground/10 pt-6"
+          className="workspace-panel flex min-h-80 flex-col gap-4"
+          aria-labelledby="account-details-heading"
+        >
+          <h2
+            id="account-details-heading"
+            className="type-card-title text-accent"
+          >
+            {profile.accountDetails}
+          </h2>
+          <form className="flex flex-1 flex-col gap-3" onSubmit={saveName}>
+            <label className="grid gap-1.5 text-sm font-semibold">
+              {auth.fields.name}
+              <input
+                key={user.name}
+                name="displayName"
+                autoComplete="name"
+                defaultValue={user.name}
+                className="workspace-input"
+                required
+                disabled={nameAction.busy}
+                pattern=".*\S.*"
+              />
+            </label>
+            <div className="mt-auto">
+              <Button
+                compact
+                type="submit"
+                icon={<FiSave />}
+                loading={nameAction.busy}
+              >
+                {profile.saveName}
+              </Button>
+            </div>
+          </form>
+        </section>
+        <section
+          className="workspace-panel flex min-h-80 flex-col gap-4"
           aria-labelledby="password-heading"
         >
-          <h2 id="password-heading" className="type-card-title">
+          <h2 id="password-heading" className="type-card-title text-accent">
             {profile.passwordHeading}
           </h2>
           <QueryNotice
@@ -139,8 +148,11 @@ export default function Profile() {
             <p className="text-sm text-muted">{profile.socialOnly}</p>
           )}
           {accounts?.credential && (
-            <form onSubmit={changePassword}>
-              <fieldset disabled={passwordAction.busy} className="grid gap-3">
+            <form className="flex flex-1 flex-col" onSubmit={changePassword}>
+              <fieldset
+                disabled={passwordAction.busy}
+                className="flex flex-1 flex-col gap-3"
+              >
                 <label className="grid gap-1.5 text-sm font-semibold">
                   {profile.currentPassword}
                   <input
@@ -163,7 +175,7 @@ export default function Profile() {
                     required
                   />
                 </label>
-                <div>
+                <div className="mt-auto">
                   <Button compact type="submit" loading={passwordAction.busy}>
                     {profile.passwordHeading}
                   </Button>

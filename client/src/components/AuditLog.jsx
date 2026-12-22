@@ -1,8 +1,9 @@
 import { useId, useMemo, useState } from "react";
-import { FiCheck, FiMinus } from "react-icons/fi";
+import { FiCheck, FiClock, FiMinus, FiRefreshCw } from "react-icons/fi";
 import { siteContent } from "../config/siteContent";
 import { useApiQuery } from "../hooks/useApi";
 import Button from "./Button";
+import IconAction from "./IconAction";
 import Pagination from "./Pagination";
 import QueryNotice from "./QueryNotice";
 
@@ -18,6 +19,14 @@ const activityTime = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 const tableCell = "px-4 py-3.5 align-middle sm:px-5";
+
+// Labels share events from the account owner's or recipient's perspective.
+function activityLabel(log) {
+  if (log.action === "LINK_EXPIRED") return copy.linkExpired;
+  if (log.direction === "received" && copy.recipientActions[log.action])
+    return copy.recipientActions[log.action];
+  return copy.actionLabels[log.action] ?? copy.unknownAction;
+}
 
 // Shows the local weekday, date, and time together.
 function ActivityTime({ value }) {
@@ -35,13 +44,13 @@ function ActivityTime({ value }) {
 }
 
 // Loads personal activity or an administrator's filtered audit log.
-export default function AuditLog({ admin = false, version }) {
+export default function AuditLog({ admin = false }) {
   const heading = useId();
   const [request, setRequest] = useState({
     page: 1,
     filters: null,
     trigger: null,
-    version,
+    previousData: null,
   });
   const { page, filters } = request;
   const limit = admin ? 20 : 10;
@@ -49,15 +58,11 @@ export default function AuditLog({ admin = false, version }) {
     () => ({ page, limit, ...filters }),
     [page, limit, filters],
   );
-  const query = useApiQuery(admin ? "/admin/audit-logs" : "/audit-logs", {
+  const query = useApiQuery(admin ? "/admin/audit-logs" : copy.apiPath, {
     params,
-    version,
   });
-  const pending =
-    query.loading && !query.retrying && request.version === version
-      ? request.trigger
-      : null;
-  const displayed = query.data ?? (pending ? query.previousData : undefined);
+  const pending = query.loading && !query.retrying ? request.trigger : null;
+  const displayed = query.data ?? (pending ? request.previousData : undefined);
 
   // Restarts pagination when the administrator applies new filters.
   function applyFilters(event) {
@@ -69,12 +74,22 @@ export default function AuditLog({ admin = false, version }) {
     );
     if (page === 1 && JSON.stringify(filters) === JSON.stringify(values))
       return;
-    setRequest({ page: 1, filters: values, trigger: "filter", version });
+    setRequest({
+      page: 1,
+      filters: values,
+      trigger: "filter",
+      previousData: displayed,
+    });
   }
 
   // Keeps the old page visible while the selected navigation button loads.
   function changePage(next, direction) {
-    setRequest({ page: next, filters, trigger: direction, version });
+    setRequest({
+      page: next,
+      filters,
+      trigger: direction,
+      previousData: displayed,
+    });
   }
 
   return (
@@ -88,9 +103,18 @@ export default function AuditLog({ admin = false, version }) {
         </h2>
       )}
       {!admin && (
-        <h2 id={heading} className="sr-only">
-          {copy.heading}
-        </h2>
+        <div className="flex justify-end">
+          <h2 id={heading} className="sr-only">
+            {copy.heading}
+          </h2>
+          <IconAction
+            label={copy.refresh}
+            icon={FiRefreshCw}
+            loading={query.refreshing}
+            disabled={query.loading}
+            onClick={query.refresh}
+          />
+        </div>
       )}
       {admin && (
         <form
@@ -165,48 +189,74 @@ export default function AuditLog({ admin = false, version }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-foreground/10 text-muted">
-                  {displayed.logs.map((log) => (
-                    <tr
-                      key={log.id}
-                      className="even:bg-field/45 hover:bg-accent/5"
-                    >
-                      <td className={`${tableCell} font-semibold text-accent`}>
-                        {copy.actionLabels[log.action] ?? copy.unknownAction}
-                      </td>
-                      {admin && (
-                        <td className={`${tableCell} wrap-anywhere`}>
-                          {log.actor?.email ??
-                            log.actorUserId ??
-                            copy.unknownActor}
-                        </td>
-                      )}
-                      <td className={tableCell}>
-                        <span className="inline-flex whitespace-nowrap rounded-full bg-field px-2.5 py-1 text-xs font-medium text-muted">
-                          {copy.resourceLabels[log.resourceType] ?? "—"}
-                        </span>
-                        {admin && log.resourceId && (
-                          <span className="block font-mono text-xs text-muted">
-                            {log.resourceId}
-                          </span>
-                        )}
-                      </td>
-                      <td className={tableCell}>
-                        <ActivityTime value={log.createdAt} />
-                      </td>
-                      <td className={tableCell}>
-                        <span
-                          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${log.success ? "bg-accent/10 text-accent" : "bg-foreground/8 text-muted"}`}
+                  {displayed.logs.map((log) => {
+                    const expired =
+                      log.action === "LINK_EXPIRED" ||
+                      log.action === "SHARE_EXPIRED";
+                    return (
+                      <tr
+                        key={log.id}
+                        className="even:bg-field/45 hover:bg-accent/5"
+                      >
+                        <td
+                          className={`${tableCell} font-semibold text-accent`}
                         >
-                          {log.success ? (
-                            <FiCheck aria-hidden="true" />
-                          ) : (
-                            <FiMinus aria-hidden="true" />
+                          {activityLabel(log)}
+                          {log.fileName && (
+                            <p className="mt-1 font-medium text-muted wrap-anywhere">
+                              {log.fileName}
+                            </p>
                           )}
-                          {log.success ? copy.success : copy.failure}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                          {log.personName && (
+                            <p className="mt-1 text-xs font-medium text-muted wrap-anywhere">
+                              {log.direction === "received"
+                                ? copy.accessFrom
+                                : copy.accessTo}{" "}
+                              {log.personName}
+                            </p>
+                          )}
+                        </td>
+                        {admin && (
+                          <td className={`${tableCell} wrap-anywhere`}>
+                            {log.actor?.email ??
+                              log.actorUserId ??
+                              copy.unknownActor}
+                          </td>
+                        )}
+                        <td className={tableCell}>
+                          <span className="inline-flex whitespace-nowrap rounded-full bg-field px-2.5 py-1 text-xs font-medium text-muted">
+                            {copy.resourceLabels[log.resourceType] ?? "—"}
+                          </span>
+                          {admin && log.resourceId && (
+                            <span className="block font-mono text-xs text-muted">
+                              {log.resourceId}
+                            </span>
+                          )}
+                        </td>
+                        <td className={tableCell}>
+                          <ActivityTime value={log.createdAt} />
+                        </td>
+                        <td className={tableCell}>
+                          <span
+                            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${log.success && !expired ? "bg-accent/10 text-accent" : "bg-foreground/8 text-muted"}`}
+                          >
+                            {expired ? (
+                              <FiClock aria-hidden="true" />
+                            ) : log.success ? (
+                              <FiCheck aria-hidden="true" />
+                            ) : (
+                              <FiMinus aria-hidden="true" />
+                            )}
+                            {expired
+                              ? copy.expired
+                              : log.success
+                                ? copy.success
+                                : copy.failure}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

@@ -10,7 +10,7 @@ Phased frontend roadmap derived from [REQUIREMENTS.md](./REQUIREMENTS.md), [ARCH
 | Auth redirects (`Login`, `Signup`, `GoogleLoginButton`), `VITE_API_URL` env | ✅ Implemented (Phase 0)                             |
 | `AuthContext` / `useAuth`, `ProtectedRoute`, `AdminRoute`, `SignoutButton`  | ✅ Implemented                                       |
 | Marketing pages and `MainLayout`                                            | ✅ Implemented                                       |
-| Light and dark appearance in Settings                                       | ✅ Implemented                                       |
+| Light and dark appearance with green and blue accents in Settings           | ✅ Implemented                                       |
 | `lib/axios.js` API client                                                   | 🟡 Used by the file, sharing, and activity screens   |
 | File upload form on `Home` (FR-04)                                          | 🟡 Multipart upload integrated (Phase 2)             |
 | File dashboard, download, delete, verify integrity (FR-06, FR-11)           | ✅ Integrated (Phase 3)                              |
@@ -47,8 +47,7 @@ Phase T (tooling: Vitest + RTL + ESLint + Oxfmt)  ✅ done
 
 ## Phase 0: Auth Fixes and Env Configuration ✅ Complete
 
-- `Signup.jsx` and `GoogleLoginButton.jsx`: redirect to `/home` instead of `/dashboard`.
-- `Login.jsx`: declaratively navigate to validated in-app `state.from` (default `/home`) once `useAuth()` resolves a user; already signed-in users are redirected away.
+- Open Profile after signup and as the default for email and Google sign-in. When login started at a protected route, return to its validated in-app path.
 - Added `lib/env.js` reading/validating `VITE_API_URL` (used by `lib/auth-client.js` and `lib/axios.js`) and `.env.example`.
 - Google `callbackURL` uses `window.location.origin`.
 - Tests: `Login.test.jsx`, `Signup.test.jsx`, `GoogleLoginButton.test.jsx`, `lib/env.test.js`.
@@ -92,6 +91,7 @@ Audit schema, `logEvent` service, and Better Auth audit hooks live entirely in `
 - Build share dialog per owned file: recipient email input, `view` / `download` permission selector, optional expiry picker, generic confirmation message (matching anti-enumeration backend response).
 - List current shares in the dialog with edit permission/expiry (`PATCH /api/shares/:id`) and revoke (`DELETE /api/shares/:id`) actions.
 - Show incoming shares on the protected All Files page using `GET /api/files/shared-with-me`. Render supported previews and offer downloads when the share grants that permission.
+- Open stored previews in a dedicated tab with `@files-preview-app/preview-file`, using the verified blob returned by the preview API and the stored MIME type to select the renderer.
 - Add Vitest + RTL tests.
 
 ---
@@ -101,7 +101,7 @@ Audit schema, `logEvent` service, and Better Auth audit hooks live entirely in `
 **Depends on:** Phase 4 + backend Phase 5 endpoints.
 
 - Add share-link section inside the share dialog: create link with `1h` / `24h` / `7d` expiry preset and `view` / `download` permission (`POST /api/files/:id/links`), show one-time full URL with copy button and warning, list existing links (`GET /api/files/:id/links`), revoke button (`DELETE /api/links/:id`).
-- Create public `/share/:token` page (`SharedLink.jsx`) outside `ProtectedRoute` with a `/s/:token` alias, calling `GET /api/public/links/:token` and `/download`.
+- Create the public `/share/:token` page (`SharedLink.jsx`) and `/s/:token` alias. Use the public metadata and download endpoints and open `/share/:token/preview` for an in-app preview.
 - Handle invalid/expired/revoked (`404`) and rate-limited (`429`) states cleanly.
 - Add Vitest + RTL tests.
 
@@ -112,7 +112,9 @@ Audit schema, `logEvent` service, and Better Auth audit hooks live entirely in `
 **Depends on:** backend Phase 6 audit endpoints & hooks (Profile UI can start earlier using Better Auth `authClient`).
 
 - Extend the protected `/profile` page with display-name editing via `authClient.updateUser` and password changes for email/password accounts via `authClient.changePassword`.
-- Create `/activity` page (`ProtectedRoute`): paginated table of the current user's audit events (`GET /api/audit-logs`).
+- Show uploaded, actively shared, and received file totals in Profile. Page each recent file list in groups of three.
+- Paginate account events, incoming access changes, and expiries in protected `/activity` using `GET /api/audit-logs/activity`.
+- Show the filename on file activity and the sender or recipient on email access events.
 - Build out `/admin` page (`AdminRoute`): user table (`authClient.admin.listUsers`, `setRole`, `banUser`, `unbanUser`) and filterable, paginated audit log table (`GET /api/admin/audit-logs`).
 - Add navigation links in `src/config/siteContent.js` / `Navbar.jsx` as pages go live.
 - Add Vitest + RTL tests for all three pages.

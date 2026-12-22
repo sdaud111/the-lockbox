@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @utility public-section {
-  @apply scroll-mt-24 px-5 py-10 sm:px-8 sm:py-14 lg:px-10 lg:py-16;
+  @apply scroll-mt-16 px-5 py-10 sm:px-8 sm:py-14 lg:px-10 lg:py-16 xl:scroll-mt-24;
 }
 
 .landing-sections {

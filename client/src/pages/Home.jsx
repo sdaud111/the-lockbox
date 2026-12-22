@@ -10,6 +10,7 @@ import { LinkReceipt } from "../components/FileAccess";
 import FileUploadPicker from "../components/FileUploadPicker";
 import FileWorkspace from "../components/FileWorkspace";
 import { siteContent } from "../config/siteContent";
+import { useInvalidateApiReads } from "../context/apiReads";
 import { useErrorNotice } from "../context/useNotice";
 import { useApiError } from "../hooks/useApi";
 import { formatFileSize, shareExpiry } from "../utils/transfers";
@@ -36,15 +37,22 @@ function UploadResult({ result, onDismiss }) {
       className="workspace-dialog h-fit max-w-lg"
     >
       <div className="grid gap-3">
-        <span className="grid size-11 place-items-center rounded-xl bg-accent/10 text-accent">
-          <Icon aria-hidden="true" className="size-7" />
-        </span>
-        <h2 id="upload-result-heading" className="type-card-title">
-          {result.name ? transfer.uploaded : transfer.failed}
-        </h2>
+        <header className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
+            <Icon aria-hidden="true" className="size-7" />
+          </span>
+          <h2
+            id="upload-result-heading"
+            className="type-card-title text-accent"
+          >
+            {result.name ? transfer.uploaded : transfer.failed}
+          </h2>
+        </header>
         <div id="upload-result-message" className="grid gap-2">
           {result.name && (
-            <p className="font-medium wrap-anywhere">{result.name}</p>
+            <p className="rounded-xl border border-foreground/10 bg-field p-3 font-medium wrap-anywhere">
+              {result.name}
+            </p>
           )}
           {result.message && (
             <p className="text-sm text-muted">{result.message}</p>
@@ -54,7 +62,7 @@ function UploadResult({ result, onDismiss }) {
           )}
         </div>
         {result.url && <LinkReceipt url={result.url} withinDialog />}
-        <div className="mt-2 flex justify-end">
+        <div className="mt-2 flex justify-end border-t border-foreground/10 pt-4">
           <Button compact pill onClick={() => dialog.current.close()}>
             {transfer.done}
           </Button>
@@ -72,7 +80,7 @@ export default function Home() {
   const [access, setAccess] = useState("private");
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState(null);
-  const [uploadVersion, setUploadVersion] = useState(0);
+  const invalidate = useInvalidateApiReads();
   const describeError = useApiError(false, false);
   const showError = useErrorNotice();
   const extension = file ? file.name.slice(file.name.lastIndexOf(".")) : "";
@@ -126,7 +134,10 @@ export default function Home() {
     try {
       const { data } = await api.post("/files", formData);
       uploaded = data.file;
-      const confirmation = { name: uploaded.originalName };
+      const confirmation = {
+        name: uploaded.originalName,
+        message: transfer.privateSuccess,
+      };
       const path = `/files/${uploaded.id}`;
       if (access === "person") {
         const { data: share } = await api.post(`${path}/shares`, {
@@ -141,6 +152,7 @@ export default function Home() {
           expiresIn: expiry,
         });
         confirmation.url = link.shareUrl;
+        confirmation.message = transfer.linkSuccess;
       }
       setResult(confirmation);
     } catch (failure) {
@@ -153,7 +165,11 @@ export default function Home() {
       if (uploaded) {
         handleFileChange(null);
         setAccess("private");
-        setUploadVersion((version) => version + 1);
+        invalidate?.([
+          "/files",
+          siteContent.activity.apiPath,
+          "/admin/audit-logs",
+        ]);
       }
       setPending(false);
     }
@@ -348,7 +364,7 @@ export default function Home() {
           </div>
         </section>
       </form>
-      <FileWorkspace uploadVersion={uploadVersion} className="mt-8" />
+      <FileWorkspace className="mt-8" />
       {result && (
         <UploadResult result={result} onDismiss={() => setResult(null)} />
       )}

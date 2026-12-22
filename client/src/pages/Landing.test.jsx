@@ -13,7 +13,7 @@ vi.mock("../context/useAuth", () => ({
 
 // Mounts the route tree for a signed-out visitor.
 function renderRoute(path) {
-  render(
+  return render(
     <MemoryRouter initialEntries={[path]}>
       <App />
     </MemoryRouter>,
@@ -183,6 +183,27 @@ describe("public page navigation", () => {
     ).toBeNull();
   });
 
+  it("dismisses the mobile menu on Escape and after navigating", async () => {
+    const user = userEvent.setup();
+    renderRoute("/login");
+    const toggle = screen.getByRole("button", { name: "Open menu" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    await user.keyboard("{Escape}");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(toggle);
+    await user.click(toggle);
+    const navigation = within(
+      screen.getByRole("navigation", { name: "Main navigation" }),
+    );
+    await user.click(navigation.getByRole("link", { name: "About" }));
+    expect(
+      screen.getByRole("heading", { name: "About The Lockbox" }),
+    ).toBeTruthy();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("keeps public navigation available in Settings when signed out", async () => {
     const user = userEvent.setup();
     renderRoute("/");
@@ -247,5 +268,39 @@ describe("public page navigation", () => {
     await user.click(toggle);
     expect(document.documentElement.classList.contains("dark")).toBe(false);
     expect(localStorage.getItem("theme")).toBe("light");
+  });
+
+  it("saves the selected accent separately from light and dark mode", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("theme", "light");
+    const { unmount } = renderRoute("/settings");
+    const root = document.documentElement;
+    const options = within(
+      screen.getByRole("radiogroup", { name: "Accent color" }),
+    );
+    const green = options.getByRole("radio", { name: "Green" });
+    const blue = options.getByRole("radio", { name: "Blue" });
+    expect(green.checked).toBe(true);
+
+    await user.click(blue);
+    expect(blue.checked).toBe(true);
+    expect(root.dataset.accent).toBe("blue");
+    expect(localStorage.getItem("accent")).toBe("blue");
+    expect(localStorage.getItem("theme")).toBe("light");
+
+    await user.click(
+      screen.getByRole("button", { name: "Switch to dark mode" }),
+    );
+    expect(root.classList.contains("dark")).toBe(true);
+    expect(root.dataset.accent).toBe("blue");
+
+    unmount();
+    delete root.dataset.accent;
+    renderRoute("/settings");
+    expect(screen.getByRole("radio", { name: "Blue" }).checked).toBe(true);
+    await user.click(screen.getByRole("radio", { name: "Green" }));
+    expect(root.dataset.accent).toBe("green");
+    expect(localStorage.getItem("accent")).toBe("green");
+    expect(localStorage.getItem("theme")).toBe("dark");
   });
 });

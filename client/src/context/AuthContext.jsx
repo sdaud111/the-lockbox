@@ -15,9 +15,10 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         user,
+        sessionId: session?.session?.id,
         isPending,
         refreshSession,
-        sessionError: Boolean(sessionError),
+        sessionError: Boolean(sessionError && sessionError.status !== 401),
       }}
     >
       {children}

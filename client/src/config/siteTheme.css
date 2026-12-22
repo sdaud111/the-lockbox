@@ -26,7 +26,9 @@
   --site-placeholder: #94a3b8;
   --site-brand: #0d5d56;
   --site-on-brand: #fff;
-  --site-accent: #43d9bd;
+  --site-swatch-green: #43d9bd;
+  --site-swatch-blue: #93c5fd;
+  --site-accent: var(--site-swatch-green);
   --site-accent-hover: #70e6cf;
   --site-on-accent: #062822;
   --site-danger: #fb7185;
@@ -62,6 +64,41 @@
   --site-danger-strong: #bf3951;
   --site-danger-text: #8d2638;
   --site-wordmark-filter: brightness(0) opacity(0.88);
+}
+
+:root.dark[data-accent="blue"] {
+  --site-page: #030819;
+  --site-page-mid: #060c1c;
+  --site-page-edge: #112b50;
+  --site-chrome: #131c2b;
+  --site-panel: #101c30;
+  --site-field: #0a1324;
+  --site-terminal: #0c1627;
+  --site-brand: #24549b;
+  --site-accent: var(--site-swatch-blue);
+  --site-accent-hover: #bfdbfe;
+  --site-on-accent: #081d36;
+}
+
+:root:not(.dark)[data-accent="blue"] {
+  --site-page: #f5f8ff;
+  --site-page-mid: #eef4ff;
+  --site-page-edge: #e3edff;
+  --site-page-glow: #d7e7ff;
+  --site-page-bottom: #edf3ff;
+  --site-field: #f7faff;
+  --site-terminal: #e8f0ff;
+  --site-brand: #224c93;
+  --site-accent: #2355a3;
+  --site-accent-hover: #183b77;
+}
+
+.accent-swatch[data-color="green"] {
+  background-color: var(--site-swatch-green);
+}
+
+.accent-swatch[data-color="blue"] {
+  background-color: var(--site-swatch-blue);
 }
 
 @theme inline {
@@ -153,8 +190,36 @@
   @apply min-w-0 rounded-3xl border border-foreground/10 bg-panel/80 p-5 shadow-lg shadow-overlay/5 sm:p-7;
 }
 
+@utility workspace-list {
+  @apply divide-y divide-foreground/10 rounded-xl border border-foreground/10 bg-field/50;
+}
+
+@utility workspace-list-item {
+  @apply min-w-0 px-3 py-3 sm:px-4;
+}
+
 @utility workspace-dialog {
-  @apply fixed inset-0 m-auto max-h-[85dvh] w-[92%] overflow-y-auto rounded-2xl border border-foreground/15 bg-panel p-5 text-foreground shadow-2xl backdrop:bg-black/55 sm:p-7;
+  @apply fixed inset-0 m-auto max-h-[85dvh] w-[92%] overflow-y-auto rounded-3xl border border-accent/20 bg-panel p-5 text-foreground shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-xs sm:p-7;
+}
+
+@utility profile-cover {
+  background:
+    radial-gradient(
+      ellipse at 12% 120%,
+      color-mix(in srgb, var(--site-accent) 45%, transparent),
+      transparent 62%
+    ),
+    radial-gradient(
+      ellipse at 94% -10%,
+      color-mix(in srgb, var(--site-accent) 32%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(
+      112deg,
+      var(--site-field),
+      var(--site-page-edge) 68%,
+      var(--site-page-glow)
+    );
 }
 
 @utility workspace-input {

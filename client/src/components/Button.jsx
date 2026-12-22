@@ -10,6 +10,8 @@ const styles = {
     "border border-brand bg-brand text-on-brand hover:bg-transparent hover:text-foreground focus-visible:bg-transparent focus-visible:text-foreground",
   plain:
     "border border-brand bg-transparent text-foreground hover:bg-brand hover:text-on-brand focus-visible:bg-brand focus-visible:text-on-brand",
+  quiet:
+    "border border-foreground/15 bg-field text-foreground hover:border-accent/35 hover:bg-accent/10 hover:text-accent focus-visible:text-accent",
 };
 
 // Renders an action button or a link with the same styling.
@@ -19,12 +21,14 @@ export default function Button({
   icon,
   href,
   to,
+  newTab = false,
   onClick,
   type = "button",
   pill = false,
   compact = false,
   disabled = false,
   loading = false,
+  pressed,
 }) {
   const Element = to ? Link : href ? "a" : "button";
   const shape = pill ? "rounded-full" : compact ? "rounded-md" : "rounded-lg";
@@ -32,17 +36,21 @@ export default function Button({
   return (
     <Element
       {...(to
-        ? { to }
+        ? {
+            to,
+            ...(newTab && { target: "_blank", rel: "noopener noreferrer" }),
+          }
         : href
           ? { href }
           : {
               type,
               disabled: disabled || loading,
               "aria-busy": loading || undefined,
+              "aria-pressed": pressed,
             })}
       onClick={onClick}
       className={`${styles.base} ${compact ? styles.compact : styles.regular} ${shape} ${
-        variant === "plain" ? styles.plain : styles.solid
+        styles[variant] ?? styles.solid
       }`}
     >
       {(icon || loading) && (

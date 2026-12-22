@@ -12,6 +12,7 @@ const styles = {
   list: "flex flex-wrap items-center gap-2 text-sm text-muted",
   link: "rounded-sm hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
   current: "flex items-center gap-2 font-semibold text-foreground",
+  separator: "size-3 text-subtle",
 };
 
 // Shows the homepage link and the current route's display name.
@@ -33,12 +34,17 @@ export default function Breadcrumbs({ pathname }) {
             </Link>
           </li>
         )}
+        {page?.parent && (
+          <li className="flex items-center gap-2">
+            <PiCaretRightBold aria-hidden="true" className={styles.separator} />
+            <Link to={page.parent.href} className={styles.link}>
+              {page.parent.label}
+            </Link>
+          </li>
+        )}
         <li aria-current="page" className={styles.current}>
           {!isHome && (
-            <PiCaretRightBold
-              aria-hidden="true"
-              className="size-3 text-subtle"
-            />
+            <PiCaretRightBold aria-hidden="true" className={styles.separator} />
           )}
           {page?.label ?? siteContent.notFound.heading}
         </li>

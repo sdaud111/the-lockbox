@@ -17,8 +17,7 @@ vi.mock("../../lib/auth-client", () => ({
 const signedIn = { user: { id: "1", role: "user" }, isPending: false };
 const signedOut = { user: null, isPending: false };
 
-// Mirrors the real route structure: /login is public, /home and /files are
-// protected.
+// Mirrors the public login and protected Profile and All Files routes.
 function tree(initialEntries) {
   return (
     <MemoryRouter initialEntries={initialEntries}>
@@ -26,7 +25,7 @@ function tree(initialEntries) {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route element={<ProtectedRoute />}>
-            <Route path="/home" element={<p>Private home</p>} />
+            <Route path="/profile" element={<p>Private profile</p>} />
             <Route path="/files" element={<p>Private files</p>} />
           </Route>
         </Routes>
@@ -46,7 +45,7 @@ describe("Login", () => {
     useAuth.mockReturnValue(signedOut);
   });
 
-  it("redirects to /home once the session loads after a successful sign-in", async () => {
+  it("opens Profile once the session loads after a successful sign-in", async () => {
     authClient.signIn.email.mockResolvedValue({ data: {}, error: null });
     const user = userEvent.setup();
     const { rerender } = render(tree(["/login"]));
@@ -63,7 +62,7 @@ describe("Login", () => {
     useAuth.mockReturnValue(signedIn);
     rerender(tree(["/login"]));
 
-    expect(screen.getByText("Private home")).toBeTruthy();
+    expect(screen.getByText("Private profile")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Login" })).toBeNull();
   });
 
@@ -82,6 +81,19 @@ describe("Login", () => {
     expect(screen.getByText("Private files")).toBeTruthy();
   });
 
+  it("passes the protected return path to Google sign-in", async () => {
+    authClient.signIn.social.mockResolvedValueOnce({ data: {} });
+    const user = userEvent.setup();
+    render(tree(["/files"]));
+    await user.click(
+      screen.getByRole("button", { name: "Continue with Google" }),
+    );
+    expect(authClient.signIn.social).toHaveBeenCalledWith({
+      provider: "google",
+      callbackURL: `${window.location.origin}/files`,
+    });
+  });
+
   it("ignores redirect targets that are not in-app paths", () => {
     useAuth.mockReturnValue(signedIn);
 
@@ -89,7 +101,7 @@ describe("Login", () => {
       tree([{ pathname: "/login", state: { from: "//evil.example.com" } }]),
     );
 
-    expect(screen.getByText("Private home")).toBeTruthy();
+    expect(screen.getByText("Private profile")).toBeTruthy();
   });
 
   it("redirects a user who is already signed in away from the login page", () => {
@@ -97,7 +109,7 @@ describe("Login", () => {
 
     render(tree(["/login"]));
 
-    expect(screen.getByText("Private home")).toBeTruthy();
+    expect(screen.getByText("Private profile")).toBeTruthy();
   });
 
   it("shows the error and stays on the login page when sign-in fails", async () => {
@@ -130,10 +142,25 @@ describe("Login", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(
       /email and password didn’t match/,
     );
+    expect(
+      screen.getByRole("dialog", { name: "Couldn’t log in" }),
+    ).toBeTruthy();
     expect(screen.queryByText("Technical backend message")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Dismiss message" }));
+    await user.click(screen.getByRole("button", { name: "OK" }));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(button.disabled).toBe(false);
-    expect(screen.queryByText("Private home")).toBeNull();
+    expect(screen.queryByText("Private profile")).toBeNull();
+  });
+
+  it("tells the user to wait when logins are rate limited", async () => {
+    authClient.signIn.email.mockResolvedValueOnce({
+      error: { status: 429, message: "Too many requests" },
+    });
+    const user = userEvent.setup();
+    render(tree(["/login"]));
+    await fillAndSubmit(user);
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /Wait a few minutes/,
+    );
   });
 });

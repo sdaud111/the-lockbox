@@ -6,7 +6,11 @@ import { siteContent } from "../config/siteContent";
 import { useErrorNotice } from "../context/useNotice";
 
 // Starts Google sign-in from either account form.
-function GoogleLoginButton({ disabled = false, onLoadingChange } = {}) {
+function GoogleLoginButton({
+  disabled = false,
+  onLoadingChange,
+  redirectTo = siteContent.profile.href,
+} = {}) {
   const [loading, setLoading] = useState(false);
   const showError = useErrorNotice();
 
@@ -18,11 +22,20 @@ function GoogleLoginButton({ disabled = false, onLoadingChange } = {}) {
     try {
       const result = await authClient.signIn.social({
         provider: "google",
-        callbackURL: `${window.location.origin}/home`,
+        callbackURL: new URL(redirectTo, window.location.origin).href,
       });
-      if (result?.error) showError(siteContent.auth.googleError);
+      if (result?.error)
+        showError(
+          siteContent.auth.googleError,
+          undefined,
+          siteContent.auth.googleErrorHeading,
+        );
     } catch {
-      showError(siteContent.auth.googleError);
+      showError(
+        siteContent.auth.googleError,
+        undefined,
+        siteContent.auth.googleErrorHeading,
+      );
     } finally {
       setLoading(false);
       onLoadingChange?.(false);

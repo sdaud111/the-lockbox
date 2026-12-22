@@ -52,4 +52,13 @@ describe("ProtectedRoute", () => {
 
     expect(screen.getByText("Private home")).toBeTruthy();
   });
+
+  it("keeps the protected page mounted during a session check with a known user", () => {
+    useAuth.mockReturnValue({
+      user: { id: "1", role: "user" },
+      isPending: true,
+    });
+    renderAt("/home");
+    expect(screen.getByText("Private home")).toBeTruthy();
+  });
 });

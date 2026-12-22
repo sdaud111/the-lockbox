@@ -108,6 +108,7 @@ All limiters use per-IP counters and return IETF draft-8 `RateLimit` / `RateLimi
 | `GET`    | `/api/public/links/:token/download` | Public (rate-limited)    | `api`        | **Implemented — Phase 5**                        |
 | `GET`    | `/api/public/links/:token/preview`  | Public (rate-limited)    | `api`        | **Implemented — Phase 5**                        |
 | `GET`    | `/api/audit-logs`                   | User                     | `api`        | **Implemented — Phase 6**                        |
+| `GET`    | `/api/audit-logs/activity`          | User                     | `api`        | **Implemented**                                  |
 | `GET`    | `/api/admin/audit-logs`             | Admin                    | `api`        | **Implemented — Phase 6**                        |
 
 ---
@@ -147,7 +148,7 @@ Starts Google OAuth and redirects back through `/api/auth/callback/google`. `cal
 ```js
 await authClient.signIn.social({
   provider: "google",
-  callbackURL: `${window.location.origin}/home`,
+  callbackURL: `${window.location.origin}/profile`,
 });
 ```
 
@@ -311,6 +312,8 @@ const { data } = await api.post("/files", formData);
 ### `GET /api/files` — **Implemented (Phase 3)**
 
 Lists files owned by the authenticated user (sanitized metadata only, including `sha256`), ordered newest first (`createdAt DESC`).
+
+Each entry also includes `lastSharedAt`. It is the latest update to an active email grant or creation of an active share link for the file, whichever is later. Its value is an ISO timestamp, or `null` when there is no active sharing.
 
 - **Auth:** Required (user)
 - **Response `200`:** `{ "files": [ /* file metadata objects */ ] }`
@@ -671,7 +674,7 @@ Public, strictly rate-limited (`30 req / 15 min / IP`) inline preview endpoint f
 
 `audit_logs` is append-only; no update or delete endpoints exist. Sensitive fields (`password`, `token`, `secret`, keys, IVs, auth tags, cookies, file content) and binary data are redacted server-side before storage.
 
-Both endpoints return `Cache-Control: no-store`, order results newest first (`createdAt DESC, id DESC`), reject duplicate query-parameter arrays with `400`, and treat empty query strings as omitted.
+All endpoints in this section return `Cache-Control: no-store`, order results newest first (`createdAt DESC, id DESC`), reject duplicate query-parameter arrays with `400`, and treat empty query strings as omitted.
 
 ### `GET /api/audit-logs` — **Implemented (Phase 6)**
 
@@ -709,6 +712,16 @@ Returns the authenticated user's own activity records, strictly scoped to `req.u
 ```
 
 - **Errors:** `400` (`"Invalid page parameter"`, `"Invalid limit parameter"`), `401` `{ "error": "Unauthorized" }`
+
+### `GET /api/audit-logs/activity` — **Implemented**
+
+Returns the account's own records and successful email grant, permission update, and revocation events addressed to this account. Requires authentication and accepts the same `page` and `limit` parameters as `GET /api/audit-logs`. It uses the authenticated account for all visibility checks.
+
+The response uses the same `logs` and `pagination` shape. Each entry adds `direction` (`"own"` or `"received"`), `fileName`, and `personName`. The file name comes from the event or the associated file, when available. For email access changes, the person is the recipient in the owner's feed and the sender in the recipient's feed. Incoming email expiry entries also include the sender. Missing names are `null`. Events received from other accounts have null `actorUserId`, `ipAddress`, `userAgent`, and `details`.
+
+The response includes `LINK_EXPIRED` for the account's links and `SHARE_EXPIRED` for its incoming email shares when their expiry time has passed. These entries are derived from existing link and share rows and use the expiry timestamp as `createdAt`. An access grant revoked before its expiry is excluded. Existing audit records are preserved.
+
+- **Errors** `400` for invalid pagination and `401` when unauthenticated.
 
 ### `GET /api/admin/audit-logs` — **Implemented (Phase 6)**
 

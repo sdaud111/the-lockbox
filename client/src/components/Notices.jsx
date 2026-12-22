@@ -1,87 +1,99 @@
-import { useCallback, useContext, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
-import { FiX } from "react-icons/fi";
 import { PiCheckCircleDuotone, PiInfoDuotone } from "react-icons/pi";
 import { siteContent } from "../config/siteContent";
 import { NoticeContext } from "../context/useNotice";
+import Button from "./Button";
 
 const { notices: copy } = siteContent;
 
-// Keeps a short stack of dismissible notices above the pages that raise them.
-export default function Notices({ children, target }) {
+// Shows the result of an action in a themed, centered dialog.
+function NoticeDialog({ notice, onClose }) {
+  const dialog = useRef(null);
+  const heading = useId();
+  const description = useId();
+  const success = notice.tone === "success";
+  const Icon = success ? PiCheckCircleDuotone : PiInfoDuotone;
+
+  useEffect(() => {
+    if (!dialog.current.open) dialog.current.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      onClose={onClose}
+      aria-labelledby={heading}
+      aria-describedby={description}
+      className="workspace-dialog h-fit max-w-md"
+    >
+      <div className="grid gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
+            <Icon aria-hidden="true" className="size-6" />
+          </span>
+          <h2 id={heading} className="type-card-title text-accent">
+            {notice.heading ?? (success ? copy.confirmation : copy.information)}
+          </h2>
+        </div>
+        <p
+          id={description}
+          role={success ? "status" : "alert"}
+          className="type-card-copy wrap-anywhere"
+        >
+          {notice.message}
+        </p>
+        <div className="mt-2 flex justify-end border-t border-foreground/10 pt-4">
+          <Button compact onClick={() => dialog.current.close()}>
+            {copy.dismiss}
+          </Button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+// Keeps the latest message visible above the current page.
+export default function Notices({ children }) {
   const { pathname } = useLocation();
-  const showParentNotice = useContext(NoticeContext);
   const [noticePath, setNoticePath] = useState(pathname);
-  const [notices, setNotices] = useState([]);
+  const [notice, setNotice] = useState(null);
   const nextId = useRef(0);
 
   if (noticePath !== pathname) {
     setNoticePath(pathname);
-    setNotices((previous) =>
-      previous.filter((notice) => notice.destination === pathname),
+    setNotice((previous) =>
+      previous?.destination === pathname ? previous : null,
     );
   }
 
   const dismiss = useCallback((id) => {
-    setNotices((previous) => previous.filter((notice) => notice.id !== id));
+    setNotice((previous) => (previous?.id === id ? null : previous));
   }, []);
 
   const show = useCallback(
-    (message, destination, tone = "error") => {
-      if (destination && showParentNotice)
-        return showParentNotice(message, destination, tone);
-
-      const notice = { message, destination, tone, id: nextId.current++ };
-      setNotices((previous) =>
-        [...previous.filter((item) => item.message !== message), notice].slice(
-          target ? -1 : -3,
-        ),
-      );
+    (message, destination, tone = "error", heading) => {
+      const notice = {
+        message,
+        destination,
+        tone,
+        heading,
+        id: nextId.current++,
+      };
+      setNotice(notice);
       return () => dismiss(notice.id);
     },
-    [dismiss, showParentNotice, target],
+    [dismiss],
   );
 
   return (
     <NoticeContext.Provider value={show}>
       {children}
-      {notices.length > 0 &&
+      {notice &&
         createPortal(
-          <div
-            aria-label={copy.heading}
-            className={`${target ? "absolute" : "fixed"} pointer-events-none right-3 bottom-4 left-3 z-70 grid gap-2.5 sm:right-6 sm:bottom-6 sm:left-auto sm:w-96`}
-          >
-            {notices.map(({ message, id, tone }) => (
-              <div
-                key={id}
-                className="pointer-events-auto flex items-start gap-3 rounded-2xl border border-accent/25 bg-panel p-3.5 shadow-xl shadow-overlay/15"
-              >
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent/10 text-xl text-accent">
-                  {tone === "success" ? (
-                    <PiCheckCircleDuotone aria-hidden="true" />
-                  ) : (
-                    <PiInfoDuotone aria-hidden="true" />
-                  )}
-                </span>
-                <p
-                  role={tone === "success" ? "status" : "alert"}
-                  className="min-w-0 flex-1 self-center text-sm leading-relaxed text-muted wrap-anywhere"
-                >
-                  {message}
-                </p>
-                <button
-                  type="button"
-                  aria-label={copy.dismiss}
-                  onClick={() => dismiss(id)}
-                  className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-accent/10 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                >
-                  <FiX aria-hidden="true" />
-                </button>
-              </div>
-            ))}
-          </div>,
-          target ?? document.body,
+          <NoticeDialog notice={notice} onClose={() => dismiss(notice.id)} />,
+          document.body,
         )}
     </NoticeContext.Provider>
   );

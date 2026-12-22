@@ -121,6 +121,7 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 ### Phase 6: Audit Log APIs and Admin Hooks ✅ Complete
 
 - [x] `GET /api/audit-logs` (own events, paginated, `Cache-Control: no-store`, strictly scoped to `req.user.id`)
+- [x] `GET /api/audit-logs/activity` (own events, incoming access changes, and elapsed link and share expiries)
 - [x] `GET /api/admin/audit-logs` (`authenticateAdmin`, validated `userId`/`action`/`from`/`to` filters + pagination, `actor` summary)
 - [x] Admin audit hooks for `ADMIN_ROLE_CHANGE` (`/admin/set-role`) and `ADMIN_BAN_USER` (`/admin/ban-user`, `/admin/unban-user`)
 - [x] Automated backend tests (`authAuditHooks.test.js`, `auditLogs.test.js`)

@@ -21,7 +21,7 @@ function tree() {
         <Routes>
           <Route path="/signup" element={<Signup />} />
           <Route element={<ProtectedRoute />}>
-            <Route path="/home" element={<p>Private home</p>} />
+            <Route path="/profile" element={<p>Private profile</p>} />
           </Route>
           <Route path="*" element={<p>Not found</p>} />
         </Routes>
@@ -42,7 +42,7 @@ describe("Signup", () => {
     useAuth.mockReturnValue({ user: null, isPending: false });
   });
 
-  it("redirects to /home (not /dashboard) once the new session loads", async () => {
+  it("opens Profile once the new session loads", async () => {
     authClient.signUp.email.mockResolvedValue({ data: {}, error: null });
     const user = userEvent.setup();
     const { rerender } = render(tree());
@@ -60,7 +60,7 @@ describe("Signup", () => {
     useAuth.mockReturnValue({ user: { id: "1" }, isPending: false });
     rerender(tree());
 
-    expect(screen.getByText("Private home")).toBeTruthy();
+    expect(screen.getByText("Private profile")).toBeTruthy();
     expect(screen.queryByText("Not found")).toBeNull();
   });
 
@@ -80,19 +80,29 @@ describe("Signup", () => {
     expect(button.getAttribute("aria-busy")).toBe("true");
     expect(button.disabled).toBe(true);
     await act(async () =>
-      finish({ data: null, error: { message: "User already exists" } }),
+      finish({
+        data: null,
+        error: {
+          code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
+          status: 422,
+          message: "User already exists",
+        },
+      }),
     );
     expect((await screen.findByRole("alert")).textContent).toMatch(
-      /Check your details or try signing in/,
+      /try logging in with your original sign-in method/,
     );
+    expect(
+      screen.getByRole("dialog", { name: "Couldn’t create your account" }),
+    ).toBeTruthy();
     expect(button.disabled).toBe(false);
   });
 
-  it("redirects a user who is already signed in to /home", () => {
+  it("opens Profile for a user who is already signed in", () => {
     useAuth.mockReturnValue({ user: { id: "1" }, isPending: false });
 
     render(tree());
 
-    expect(screen.getByText("Private home")).toBeTruthy();
+    expect(screen.getByText("Private profile")).toBeTruthy();
   });
 });
