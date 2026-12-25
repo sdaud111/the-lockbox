@@ -14,7 +14,6 @@ const renderers = {
   ".pdf": "pdfPlugin",
   ".docx": "docxPlugin",
   ".xlsx": "excelPlugin",
-  ".pptx": "pptxPlugin",
   ".txt": "codePlugin",
   ".csv": "csvPlugin",
   ".jpeg": "mediaPlugin",
@@ -23,31 +22,46 @@ const renderers = {
   ".gif": "mediaPlugin",
 };
 
-// Renders the allowlisted type in a sandbox with document scripts disabled.
+const canvasExtensions = new Set([".pdf"]);
+
+// Uses a script-disabled iframe for HTML renderers (including PPTX) and a host div for canvas-based PDF.
 export default function DocumentViewer({ blob, file, extension, onError }) {
   const [frame, setFrame] = useState(null);
+  const [host, setHost] = useState(null);
   const [ready, setReady] = useState(false);
   const reportError = useEffectEvent(onError);
+  const isCanvas = canvasExtensions.has(extension);
 
   useEffect(() => {
-    if (!frame) return;
+    const listenerTarget = isCanvas ? host : frame;
+    if (!listenerTarget) return;
     let active = true;
     let viewer;
-    const stylesheet = frame.createElement("style");
     const root = document.documentElement;
-    const accent = getComputedStyle(root).getPropertyValue("--site-accent");
-    frame.documentElement.style.setProperty("--lockbox-preview-accent", accent);
-    stylesheet.textContent = `${viewerStyles}
+    const ownerDoc = isCanvas ? document : frame;
+    const container = isCanvas ? host : frame.body;
+    const stylesheet = ownerDoc.createElement("style");
+    if (isCanvas) {
+      stylesheet.textContent = `${viewerStyles}
+.fp-viewer { --fp-accent: var(--site-accent); }`;
+    } else {
+      const accent = getComputedStyle(root).getPropertyValue("--site-accent");
+      frame.documentElement.style.setProperty(
+        "--lockbox-preview-accent",
+        accent,
+      );
+      stylesheet.textContent = `${viewerStyles}
 html, body { height: 100%; margin: 0; }
 .fp-viewer { --fp-accent: var(--lockbox-preview-accent); }`;
-    frame.head.append(stylesheet);
+    }
+    ownerDoc.head.append(stylesheet);
 
     // Keep document links from navigating the embedded viewer.
     function blockNavigation(event) {
       if (event.target.closest?.("a")) event.preventDefault();
     }
-    frame.addEventListener("click", blockNavigation, true);
-    frame.addEventListener("auxclick", blockNavigation, true);
+    listenerTarget.addEventListener("click", blockNavigation, true);
+    listenerTarget.addEventListener("auxclick", blockNavigation, true);
 
     // Loads the renderers only after the preview opens.
     async function render() {
@@ -56,8 +70,16 @@ html, body { height: 100%; margin: 0; }
         const preview = await import("@files-preview-app/preview-file");
         if (!active) return;
         viewer = new preview.FilePreviewViewer({ autoRegisterDefaults: false });
-        viewer.registerPlugin(preview[renderers[extension]]());
-        await viewer.preview(frame.body, blob, {
+        if (extension === ".pptx") {
+          const { pptxPreviewPlugin } = await import(
+            "../utils/pptxPreviewPlugin"
+          );
+          if (!active) return;
+          viewer.registerPlugin(pptxPreviewPlugin());
+        } else {
+          viewer.registerPlugin(preview[renderers[extension]]());
+        }
+        await viewer.preview(container, blob, {
           metadata: {
             extension,
             mimeType: file.mimeType,
@@ -90,10 +112,10 @@ html, body { height: 100%; margin: 0; }
       active = false;
       viewer?.destroy();
       stylesheet.remove();
-      frame.removeEventListener("click", blockNavigation, true);
-      frame.removeEventListener("auxclick", blockNavigation, true);
+      listenerTarget.removeEventListener("click", blockNavigation, true);
+      listenerTarget.removeEventListener("auxclick", blockNavigation, true);
     };
-  }, [frame, blob, extension, file.mimeType, file.originalName]);
+  }, [isCanvas, host, frame, blob, extension, file.mimeType, file.originalName]);
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-foreground/10 bg-field">
@@ -102,14 +124,23 @@ html, body { height: 100%; margin: 0; }
           <Loader label={siteContent.files.loading} />
         </div>
       )}
-      <iframe
-        title={siteContent.files.preview}
-        sandbox="allow-same-origin"
-        srcDoc={frameDocument}
-        referrerPolicy="no-referrer"
-        onLoad={(event) => setFrame(event.currentTarget.contentDocument)}
-        className={`block h-[72dvh] min-h-80 w-full ${ready ? "" : "invisible"}`}
-      />
+      {isCanvas ? (
+        <div
+          ref={setHost}
+          role="region"
+          aria-label={siteContent.files.preview}
+          className={`h-[72dvh] min-h-80 w-full ${ready ? "" : "invisible"}`}
+        />
+      ) : (
+        <iframe
+          title={siteContent.files.preview}
+          sandbox="allow-same-origin"
+          srcDoc={frameDocument}
+          referrerPolicy="no-referrer"
+          onLoad={(event) => setFrame(event.currentTarget.contentDocument)}
+          className={`block h-[72dvh] min-h-80 w-full ${ready ? "" : "invisible"}`}
+        />
+      )}
     </div>
   );
 }
