@@ -525,6 +525,12 @@ export const siteContent = {
     heading: "Terms & Conditions",
     description: siteName + " terms and conditions are being prepared.",
   },
+  backendUnavailable: {
+    heading: "Temporarily unavailable",
+    description:
+      "Sign-in, registration and file sharing are unavailable right now. Please try again later.",
+    returnLabel: "Back to landing page",
+  },
   notFound: {
     heading: "Page not found",
     description: "The page you requested does not exist.",

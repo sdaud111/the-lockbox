@@ -1,22 +1,29 @@
-// Reads the backend origin from Vite's env (client/.env → VITE_API_URL).
-// VITE_ variables are embedded in the public bundle, so only put public
-// values here — never secrets.
-export function readApiUrl(env = import.meta.env) {
-  const value = env.VITE_API_URL;
-  if (!value) {
-    throw new Error(
-      "Missing VITE_API_URL. Copy client/.env.example to client/.env and set it to the backend URL.",
-    );
-  }
+// Returns a usable backend origin or null to keep only public pages available.
+export function readApiUrl({ VITE_API_URL, PROD }) {
+  if (!VITE_API_URL?.trim()) return null;
 
   let url;
   try {
-    url = new URL(value);
+    url = new URL(VITE_API_URL);
   } catch {
-    throw new Error(`VITE_API_URL must be an absolute URL, got "${value}"`);
+    return null;
   }
+
+  if (url.protocol !== "https:" && (PROD || url.protocol !== "http:"))
+    return null;
+  if (
+    url.username ||
+    url.password ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash
+  )
+    return null;
 
   return url.origin;
 }
 
-export const API_URL = readApiUrl();
+export const API_URL = readApiUrl({
+  VITE_API_URL: import.meta.env.VITE_API_URL,
+  PROD: import.meta.env.PROD,
+});

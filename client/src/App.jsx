@@ -1,5 +1,7 @@
 import { useMemo } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Outlet, Route, Routes } from "react-router-dom";
+import { API_URL } from "../lib/env";
+import Button from "./components/Button";
 import MainLayout from "./layouts/MainLayout";
 import Notices from "./components/Notices";
 import ProtectedRoute from "./routes/ProtectedRoute";
@@ -27,6 +29,20 @@ import { siteContent } from "./config/siteContent";
 import { ApiReadsContext, createApiReads } from "./context/apiReads";
 import { useAuth } from "./context/useAuth";
 
+// Keeps account, workspace and shared-file pages from mounting without an API.
+function BackendRoute() {
+  if (API_URL) return <Outlet />;
+
+  const { heading, description, returnLabel } = siteContent.backendUnavailable;
+  return (
+    <section className="public-section flex flex-1 flex-col items-center justify-center gap-5 text-center">
+      <h1 className="type-route-title">{heading}</h1>
+      <p className="text-muted">{description}</p>
+      <Button to="/">{returnLabel}</Button>
+    </section>
+  );
+}
+
 // Connects public pages and protected workspaces to the shared layout.
 export default function App() {
   const { user, sessionId } = useAuth();
@@ -44,8 +60,6 @@ export default function App() {
         <Routes>
           <Route element={<MainLayout />}>
             <Route index element={<Landing />} />
-            <Route path="login" element={<Login />} />
-            <Route path="signup" element={<Signup />} />
             <Route path="services" element={<Services />} />
             <Route path="about" element={<About />} />
             <Route path="contact" element={<Contact />} />
@@ -53,34 +67,38 @@ export default function App() {
             <Route path="settings" element={<Settings />} />
             <Route path="privacy" element={<Privacy />} />
             <Route path="terms" element={<Terms />} />
-            <Route path="share/:token" element={<SharedLink />} />
-            <Route path="s/:token" element={<SharedLink />} />
-            <Route
-              path={siteContent.files.sharedPreviewHref}
-              element={<PreviewFile publicAccess />}
-            />
-            <Route
-              path="s/:token/preview"
-              element={<PreviewFile publicAccess />}
-            />
-
-            <Route element={<ProtectedRoute />}>
-              <Route path="home" element={<Home />} />
-              <Route path={siteContent.files.href} element={<AllFiles />} />
+            <Route element={<BackendRoute />}>
+              <Route path="login" element={<Login />} />
+              <Route path="signup" element={<Signup />} />
+              <Route path="share/:token" element={<SharedLink />} />
+              <Route path="s/:token" element={<SharedLink />} />
               <Route
-                path={siteContent.files.previewHref}
-                element={<PreviewFile />}
+                path={siteContent.files.sharedPreviewHref}
+                element={<PreviewFile publicAccess />}
               />
               <Route
-                path={siteContent.files.accessHref}
-                element={<ManageAccess />}
+                path="s/:token/preview"
+                element={<PreviewFile publicAccess />}
               />
-              <Route path={siteContent.profile.href} element={<Profile />} />
-              <Route path="activity" element={<Activity />} />
-            </Route>
 
-            <Route element={<AdminRoute />}>
-              <Route path="admin" element={<Admin />} />
+              <Route element={<ProtectedRoute />}>
+                <Route path="home" element={<Home />} />
+                <Route path={siteContent.files.href} element={<AllFiles />} />
+                <Route
+                  path={siteContent.files.previewHref}
+                  element={<PreviewFile />}
+                />
+                <Route
+                  path={siteContent.files.accessHref}
+                  element={<ManageAccess />}
+                />
+                <Route path={siteContent.profile.href} element={<Profile />} />
+                <Route path="activity" element={<Activity />} />
+              </Route>
+
+              <Route element={<AdminRoute />}>
+                <Route path="admin" element={<Admin />} />
+              </Route>
             </Route>
 
             <Route path="*" element={<NotFound />} />

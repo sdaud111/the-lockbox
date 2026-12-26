@@ -18,7 +18,7 @@ Phases **T** and **0** are complete. Phase **1** was backend-only. The frontend 
 | 4     | Share dialog & "Shared with me" (FR-07/08/10)    | ✅ Integrated           | Recipient permissions and browser-native previews                       |
 | 5     | Share links UI & `/share/:token` page (FR-09/10) | ✅ Integrated           | Expiring links, one-time URL copy, link counts, and public share page   |
 | 6     | Profile, Activity & Admin pages (FR-03/12/13)    | ✅ Integrated           | Profile editing, personal activity, and administrator tools             |
-| 7     | Cleanup & final verification                     | ⬜ Pending              | Remove duplicate `react-router`, lint/test/build/manual verification    |
+| 7     | Cleanup & final verification                     | 🟡 Verification pending | Removed redundant dependencies and starter files                        |
 
 ---
 
@@ -65,6 +65,8 @@ Phases **T** and **0** are complete. Phase **1** was backend-only. The frontend 
 - [x] Profile is the default after signup and login
 - [x] Email and Google sign-in honor the validated return path from a protected route
 - [x] Added `lib/env.js` (`VITE_API_URL`) and `.env.example`
+- [x] Verified public pages and the temporary notice for backend routes without `VITE_API_URL` in `src/App.test.jsx`
+- [x] Added the Vercel SPA rewrite and verified a nested share link refresh in the local production preview
 - [x] Added tests (`Login.test.jsx`, `Signup.test.jsx`, `GoogleLoginButton.test.jsx`, `lib/env.test.js`)
 
 ### Phase 1: Audit Logging Foundation ➖ Backend Only
@@ -111,8 +113,8 @@ Phases **T** and **0** are complete. Phase **1** was backend-only. The frontend 
 - [x] Add nav links in `src/config/siteContent.js` / `Navbar.jsx`
 - [x] Add Vitest + RTL tests
 
-### Phase 7: Cleanup and Final Verification ⬜ Pending
+### Phase 7: Cleanup and Final Verification 🟡 In progress
 
-- [ ] Remove duplicate `react-router` dependency from `client/package.json`
-- [ ] Run `npm test`, `npm run lint`, `npm run build` in `client/`, and root `npm run format:check`
+- [x] Remove duplicate `react-router` dependency from `client/package.json`
+- [x] Run `npm test`, `npm run lint`, `npm run build` in `client/`, and root `npm run format:check`
 - [ ] Complete manual end-to-end UX, theme, accessibility, and integration checks

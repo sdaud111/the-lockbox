@@ -28,9 +28,10 @@ async function fetchAuth(input, init) {
   return fetch(input, init);
 }
 
-export const authClient = createAuthClient({
-  /** The base URL of the server */
-  baseURL: API_URL,
-  fetchOptions: { customFetchImpl: fetchAuth },
-  plugins: [adminClient()],
-});
+export const authClient = API_URL
+  ? createAuthClient({
+      baseURL: API_URL,
+      fetchOptions: { customFetchImpl: fetchAuth },
+      plugins: [adminClient()],
+    })
+  : null;

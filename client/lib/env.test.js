@@ -9,12 +9,26 @@ describe("readApiUrl", () => {
     );
   });
 
-  it("throws a helpful error when VITE_API_URL is missing", () => {
-    expect(() => readApiUrl({})).toThrow(/VITE_API_URL/);
+  it.each([
+    undefined,
+    "   ",
+    "/api",
+    "ftp://example.com",
+    "https://user@example.com",
+    "https://example.com/api",
+    "https://example.com/?debug",
+    "https://example.com/#hash",
+  ])("disables backend access for an unusable origin: %s", (value) => {
+    expect(readApiUrl({ VITE_API_URL: value })).toBeNull();
   });
 
-  it("throws when VITE_API_URL is not an absolute URL", () => {
-    expect(() => readApiUrl({ VITE_API_URL: "/api" })).toThrow(/absolute/);
+  it("requires HTTPS for production builds", () => {
+    expect(
+      readApiUrl({ VITE_API_URL: "http://localhost:3000", PROD: true }),
+    ).toBeNull();
+    expect(
+      readApiUrl({ VITE_API_URL: "https://api.example.com/", PROD: true }),
+    ).toBe("https://api.example.com");
   });
 });
 
