@@ -1,6 +1,6 @@
 # The Lockbox — Project Description & Reference Guide
 
-**The Lockbox** is a university Information Security web application for encrypted file storage, controlled sharing, integrity verification, and security auditing. It is built around a simple practical question: *how can file owners stay in control of sensitive files even after sharing them?* Rather than relying on a single safeguard, the platform applies defense-in-depth protections across the entire file lifecycle—from authenticated upload and encrypted storage to safe previewing, permissioned sharing, revocation, and append-only audit logging.
+**The Lockbox** is a university Information Security web application for encrypted file storage, controlled sharing, integrity verification, and security auditing. It is built around a simple practical question: _how can file owners stay in control of sensitive files even after sharing them?_ Rather than relying on a single safeguard, the platform applies defense-in-depth protections across the entire file lifecycle—from authenticated upload and encrypted storage to safe previewing, permissioned sharing, revocation, and append-only audit logging.
 
 ---
 
@@ -58,24 +58,24 @@ The Lockbox provides a secure, full-stack file-sharing platform that demonstrate
 
 ## 2. Technology Stack
 
-| Layer | Technology | Role in the System |
-| :--- | :--- | :--- |
-| **Frontend** | React 19 & Vite 8 | Component-based single-page web interface, fast development server, and optimized production bundling. |
-| **Frontend** | React Router | Client-side navigation across public pages, protected workspaces, public share links, and administrator views. |
-| **Frontend** | Tailwind CSS 4 | Responsive layout styling, accessible contrast states, light/dark themes, and customizable accent palettes. |
-| **Frontend** | Axios & Better Auth Client | Credentialed communication with the backend API and synchronized authentication/session state in React. |
-| **Frontend** | Document Preview Libraries (`@files-preview-app/preview-file`, PDF.js, `pptx-preview`) | In-browser rendering of PDFs (on canvas) and Word, Excel, PowerPoint, text, CSV, and image files (inside a sandboxed viewer). |
-| **Backend** | Node.js (with built-in Cryptography module) | Runtime environment and native cryptographic primitives for AES-256-GCM encryption, SHA-256 hashing, random token generation, and constant-time comparison. |
-| **Backend** | Express 5 | HTTP application server, ordered security middleware pipeline, routing, and centralized sanitized error handling. |
-| **Backend** | Better Auth | Email/password authentication (scrypt password hashing), Google OAuth integration, database-backed session cookies, built-in burst rate limiting, and admin user-management plugin. |
-| **Backend** | Drizzle ORM & PostgreSQL Driver | Type-safe relational queries, schema definition, and versioned SQL migrations. |
-| **Backend** | Multer & `file-type` | Bounded in-memory handling of single multipart file uploads and magic-byte inspection to verify true file formats. |
-| **Backend** | Helmet, CORS & `express-rate-limit` | Security HTTP headers, origin-restricted credentialed cross-origin rules, and layered per-IP rate limiting. |
-| **Backend** | Supabase JavaScript SDK | Server-only client for storing, retrieving, and deleting encrypted file objects in private cloud storage. |
-| **Data & Storage** | PostgreSQL (Supabase-hosted) | Relational database storing users, sessions, file metadata, wrapped encryption keys, sharing records, hashed link tokens, and append-only audit logs (supports verified TLS connections with a provider CA certificate). |
-| **Data & Storage** | Supabase Storage (Private Bucket) | Isolated cloud object storage holding only encrypted file ciphertext with no public access or direct browser URLs. |
-| **Testing & Quality** | Node Test Runner & Supertest (Backend); Vitest & React Testing Library (Frontend) | Automated unit, cryptographic tamper, security hardening, and UI/API integration tests. |
-| **Testing & Quality** | ESLint & Oxfmt | Static linting and consistent formatting across the repository. |
+| Layer                 | Technology                                                                             | Role in the System                                                                                                                                                                                                       |
+| :-------------------- | :------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Frontend**          | React 19 & Vite 8                                                                      | Component-based single-page web interface, fast development server, and optimized production bundling.                                                                                                                   |
+| **Frontend**          | React Router                                                                           | Client-side navigation across public pages, protected workspaces, public share links, and administrator views.                                                                                                           |
+| **Frontend**          | Tailwind CSS 4                                                                         | Responsive layout styling, accessible contrast states, light/dark themes, and customizable accent palettes.                                                                                                              |
+| **Frontend**          | Axios & Better Auth Client                                                             | Credentialed communication with the backend API and synchronized authentication/session state in React.                                                                                                                  |
+| **Frontend**          | Document Preview Libraries (`@files-preview-app/preview-file`, PDF.js, `pptx-preview`) | In-browser rendering of PDFs (on canvas) and Word, Excel, PowerPoint, text, CSV, and image files (inside a sandboxed viewer).                                                                                            |
+| **Backend**           | Node.js (with built-in Cryptography module)                                            | Runtime environment and native cryptographic primitives for AES-256-GCM encryption, SHA-256 hashing, random token generation, and constant-time comparison.                                                              |
+| **Backend**           | Express 5                                                                              | HTTP application server, ordered security middleware pipeline, routing, and centralized sanitized error handling.                                                                                                        |
+| **Backend**           | Better Auth                                                                            | Email/password authentication (scrypt password hashing), Google OAuth integration, database-backed session cookies, built-in burst rate limiting, and admin user-management plugin.                                      |
+| **Backend**           | Drizzle ORM & PostgreSQL Driver                                                        | Type-safe relational queries, schema definition, and versioned SQL migrations.                                                                                                                                           |
+| **Backend**           | Multer & `file-type`                                                                   | Bounded in-memory handling of single multipart file uploads and magic-byte inspection to verify true file formats.                                                                                                       |
+| **Backend**           | Helmet, CORS & `express-rate-limit`                                                    | Security HTTP headers, origin-restricted credentialed cross-origin rules, and layered per-IP rate limiting.                                                                                                              |
+| **Backend**           | Supabase JavaScript SDK                                                                | Server-only client for storing, retrieving, and deleting encrypted file objects in private cloud storage.                                                                                                                |
+| **Data & Storage**    | PostgreSQL (Supabase-hosted)                                                           | Relational database storing users, sessions, file metadata, wrapped encryption keys, sharing records, hashed link tokens, and append-only audit logs (supports verified TLS connections with a provider CA certificate). |
+| **Data & Storage**    | Supabase Storage (Private Bucket)                                                      | Isolated cloud object storage holding only encrypted file ciphertext with no public access or direct browser URLs.                                                                                                       |
+| **Testing & Quality** | Node Test Runner & Supertest (Backend); Vitest & React Testing Library (Frontend)      | Automated unit, cryptographic tamper, security hardening, and UI/API integration tests.                                                                                                                                  |
+| **Testing & Quality** | ESLint & Oxfmt                                                                         | Static linting and consistent formatting across the repository.                                                                                                                                                          |
 
 ---
 
@@ -128,7 +128,7 @@ The Lockbox follows a **decoupled three-tier client–server architecture** with
 ### Key Design Decisions and Rationale
 
 - **Backend as the sole storage gateway:** Browsers never communicate directly with Supabase Storage and never receive signed cloud URLs. Because stored objects are encrypted and every access must be authorized, decrypted, integrity-checked, and logged, mediating all transfers through the backend prevents unauthorized bypassing of controls.
-- **Deliberate middleware ordering:** Security headers and CORS run *before* rate limiters so that even blocked or error responses carry hardened headers and remain readable by the legitimate frontend. Authentication rate limits and trusted client-IP normalization run *before* the authentication handler so brute-force protection applies uniformly. Private API responses disable browser caching, and the central error handler sits last to ensure internal stack traces or database details never leak to clients.
+- **Deliberate middleware ordering:** Security headers and CORS run _before_ rate limiters so that even blocked or error responses carry hardened headers and remain readable by the legitimate frontend. Authentication rate limits and trusted client-IP normalization run _before_ the authentication handler so brute-force protection applies uniformly. Private API responses disable browser caching, and the central error handler sits last to ensure internal stack traces or database details never leak to clients.
 - **Fail-fast configuration validation:** The backend validates all required secrets, URLs, database settings, proxy hop counts, and the 32-byte master encryption key once at startup. In production mode, HTTPS is strictly required for frontend, backend, and storage origins. This prevents the server from running silently with weak or misconfigured settings.
 - **Session-scoped client read caching:** The frontend briefly caches authenticated reads per active user session and refreshes affected views after mutations. This reduces redundant network requests while keeping public share-link reads strictly isolated from signed-in account state.
 
@@ -150,7 +150,7 @@ Users can register with email and password or sign in with Google. Protected pag
 
 ### File Management & Deletion
 
-In the workspace, owners can view all uploaded files, inspect metadata, copy a file's SHA-256 checksum, trigger on-demand integrity verification, open access management, preview, download, or delete files. When deleting a file, the backend removes the encrypted blob from cloud storage *first* and only then deletes the database record. This order avoids leaving unreachable encrypted files behind if a transient storage error occurs. Deleting a file record automatically cascades to remove its shares and public links, while preserving historical audit entries.
+In the workspace, owners can view all uploaded files, inspect metadata, copy a file's SHA-256 checksum, trigger on-demand integrity verification, open access management, preview, download, or delete files. When deleting a file, the backend removes the encrypted blob from cloud storage _first_ and only then deletes the database record. This order avoids leaving unreachable encrypted files behind if a transient storage error occurs. Deleting a file record automatically cascades to remove its shares and public links, while preserving historical audit entries.
 
 ### User-to-User Sharing
 
@@ -246,16 +246,16 @@ The relational PostgreSQL database is managed with Drizzle ORM and versioned SQL
 
 ### Important Entities
 
-| Entity | Purpose | Key Stored Attributes |
-| :--- | :--- | :--- |
-| **User** | Account identity and privilege state. | Unique ID, name, unique email, verification flag, role (`user`/`admin`), ban status, ban reason, ban expiry, timestamps. |
-| **Session** | Active authenticated browser sessions. | Unique ID, user reference, unique session token, expiry timestamp, client IP address, user agent, timestamps. |
-| **Account** | Linked sign-in methods per user. | Unique ID, user reference, provider ID (credential or Google), hashed password (for email/password) or OAuth tokens, expiry fields. |
-| **Verification** | Verification token storage provisioned by Better Auth. | Unique ID, identifier, value, expiry timestamp (schema present; email verification workflow not currently active). |
-| **Files** | Encrypted file metadata and key-wrapping envelope. | UUID, owner reference, sanitized original filename, MIME type, byte size, unique opaque storage path, 64-char SHA-256 digest, encryption flag, file IV/auth tag, wrapped DEK, key IV/auth tag, timestamps. |
-| **File Shares** | Direct user-to-user access grants. | UUID, file reference, recipient user reference, grantor user reference, permission (`view`/`download`), optional expiry, soft-revocation timestamp, timestamps. Unique per `(file, recipient)`. |
-| **Share Links** | Expiring unauthenticated public links. | UUID, file reference, creator user reference, unique 64-char SHA-256 token hash, permission (`view`/`download`), required expiry, soft-revocation timestamp, access counter, creation timestamp. |
-| **Audit Logs** | Append-only security event history. | UUID, nullable actor user reference, action enum, resource type, resource ID, success flag, IP address, user agent, redacted JSON metadata details, timestamp. |
+| Entity           | Purpose                                                | Key Stored Attributes                                                                                                                                                                                      |
+| :--------------- | :----------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **User**         | Account identity and privilege state.                  | Unique ID, name, unique email, verification flag, role (`user`/`admin`), ban status, ban reason, ban expiry, timestamps.                                                                                   |
+| **Session**      | Active authenticated browser sessions.                 | Unique ID, user reference, unique session token, expiry timestamp, client IP address, user agent, timestamps.                                                                                              |
+| **Account**      | Linked sign-in methods per user.                       | Unique ID, user reference, provider ID (credential or Google), hashed password (for email/password) or OAuth tokens, expiry fields.                                                                        |
+| **Verification** | Verification token storage provisioned by Better Auth. | Unique ID, identifier, value, expiry timestamp (schema present; email verification workflow not currently active).                                                                                         |
+| **Files**        | Encrypted file metadata and key-wrapping envelope.     | UUID, owner reference, sanitized original filename, MIME type, byte size, unique opaque storage path, 64-char SHA-256 digest, encryption flag, file IV/auth tag, wrapped DEK, key IV/auth tag, timestamps. |
+| **File Shares**  | Direct user-to-user access grants.                     | UUID, file reference, recipient user reference, grantor user reference, permission (`view`/`download`), optional expiry, soft-revocation timestamp, timestamps. Unique per `(file, recipient)`.            |
+| **Share Links**  | Expiring unauthenticated public links.                 | UUID, file reference, creator user reference, unique 64-char SHA-256 token hash, permission (`view`/`download`), required expiry, soft-revocation timestamp, access counter, creation timestamp.           |
+| **Audit Logs**   | Append-only security event history.                    | UUID, nullable actor user reference, action enum, resource type, resource ID, success flag, IP address, user agent, redacted JSON metadata details, timestamp.                                             |
 
 ### Entity Relationships
 
@@ -271,7 +271,7 @@ files (1) ---< (N) file_shares    [cascade delete]
 files (1) ---< (N) share_links    [cascade delete]
 ```
 
-*(The `verification` table stands independently for authentication verification tokens.)*
+_(The `verification` table stands independently for authentication verification tokens.)_
 
 ### Key Schema Design Decisions
 

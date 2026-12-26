@@ -71,9 +71,8 @@ html, body { height: 100%; margin: 0; }
         if (!active) return;
         viewer = new preview.FilePreviewViewer({ autoRegisterDefaults: false });
         if (extension === ".pptx") {
-          const { pptxPreviewPlugin } = await import(
-            "../utils/pptxPreviewPlugin"
-          );
+          const { pptxPreviewPlugin } =
+            await import("../utils/pptxPreviewPlugin");
           if (!active) return;
           viewer.registerPlugin(pptxPreviewPlugin());
         } else {
@@ -115,7 +114,15 @@ html, body { height: 100%; margin: 0; }
       listenerTarget.removeEventListener("click", blockNavigation, true);
       listenerTarget.removeEventListener("auxclick", blockNavigation, true);
     };
-  }, [isCanvas, host, frame, blob, extension, file.mimeType, file.originalName]);
+  }, [
+    isCanvas,
+    host,
+    frame,
+    blob,
+    extension,
+    file.mimeType,
+    file.originalName,
+  ]);
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-foreground/10 bg-field">
