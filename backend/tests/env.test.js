@@ -62,9 +62,18 @@ describe("loadEnv", () => {
     assert.equal(config.NODE_ENV, "development");
     assert.equal(config.PORT, 3000);
     assert.equal(config.CLIENT_URL, "http://localhost:5173");
+    assert.deepEqual(config.CLIENT_ORIGINS, [config.CLIENT_URL]);
     assert.equal(config.SUPABASE_URL, "https://project.supabase.co");
     assert.equal(config.SUPABASE_STORAGE_BUCKET, "secure-files");
     assert.ok(Object.isFrozen(config));
+  });
+
+  it("adds the local Vite origin to a custom development client", () => {
+    const config = loadEnv({ ...validEnv, CLIENT_URL: "https://app.test" });
+    assert.deepEqual(config.CLIENT_ORIGINS, [
+      "https://app.test",
+      "http://localhost:5173",
+    ]);
   });
 
   it("reports every missing variable in one error", () => {
@@ -210,6 +219,7 @@ describe("loadEnv", () => {
       SUPABASE_URL: "https://project.supabase.co",
     });
     assert.equal(config.CLIENT_URL, "https://app.example.com");
+    assert.deepEqual(config.CLIENT_ORIGINS, [config.CLIENT_URL]);
     assert.equal(config.SUPABASE_URL, "https://project.supabase.co");
   });
 });

@@ -134,3 +134,12 @@ Checkbox tracker for the **backend** (`backend/`). Synchronized with [IMPLEMENTA
 - [x] Added active-ban rejection (`403`) in `authMiddleware.js`, Multer non-file field limits in `upload.js`, and central `/api` `Cache-Control: no-store`
 - [x] Documented known limitations and Better Auth 8–128 char password bounds in docs
 - [x] Added/updated tests (`env`, `authMiddleware`, `app`, `filesUpload`, `securityHardening`) and verified `npm test` + `oxfmt --check`
+
+### Deployment preparation
+
+- [x] Verified `npm start`, `0.0.0.0:5000`, public `GET /health` and production CORS locally.
+- [x] Tested cross-site session cookie attributes and write-origin checks.
+- [ ] Verify login, refresh and logout on the deployed origins with third-party cookies restricted.
+- [x] Verified migrations `0000`–`0006`, all eight application tables, nine foreign keys and private Supabase Storage.
+- [x] Generated `0007_enable_backend_rls.sql` locally and tested the schema's default-deny configuration.
+- [ ] Review and apply RLS and [client grant changes](./ARCHITECTURE.md#supabase-access-boundary). Verify client isolation and backend access after rollout.

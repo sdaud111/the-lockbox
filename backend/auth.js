@@ -9,10 +9,20 @@ import {
   handleAuthBeforeHook,
 } from "./services/authAudit.hooks.js";
 
+// Separate production sites (e.g. Vercel and Render) need cross-site cookies.
+const crossOriginProduction =
+  env.NODE_ENV === "production" && env.CLIENT_URL !== env.BETTER_AUTH_URL;
+
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
-  trustedOrigins: [env.CLIENT_URL],
+  trustedOrigins: env.CLIENT_ORIGINS,
+  advanced: {
+    defaultCookieAttributes: {
+      sameSite: crossOriginProduction ? "none" : "lax",
+      httpOnly: true,
+    },
+  },
   database: drizzleAdapter(db, {
     provider: "pg",
   }),

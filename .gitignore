@@ -1,5 +1,7 @@
 node_modules/
 coverage/
+dist/
+uploads/
 
 # Local environment files (examples are committed)
 .env

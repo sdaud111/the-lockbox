@@ -21,10 +21,16 @@ All requests target `${VITE_API_URL}` (`http://localhost:3000` in local developm
 | Authentication / Auth | `/api/auth/*` | `client/lib/auth-client.js` | Better Auth React client (`authClient`, `adminClient`)       |
 | App REST API          | `/api/*`      | `client/lib/axios.js`       | Axios instance `api` (`withCredentials: true`, 15 s timeout) |
 
+### GET `/health` — Implemented
+
+Public liveness check. Returns `200` with `{"status":"ok","service":"The Lockbox API"}` and `Cache-Control: no-store`. It runs before authentication and API rate limiting and does not query PostgreSQL or Storage.
+
 ### Authentication & CORS
 
 - Authentication uses **HttpOnly session cookies** managed by Better Auth.
-- `cors` allows only `CLIENT_URL` with `credentials: true` and `exposedHeaders: ["Content-Disposition"]`, so frontend requests must send credentials (`withCredentials: true`, already set on `api` and `authClient`).
+- CORS and Better Auth allow the configured `CLIENT_URL`. Development also allows `http://localhost:5173`. Send requests with credentials. CORS exposes `Content-Disposition` for downloads.
+- App API writes with cookies require an `Origin` matching an allowed frontend or the API itself. An untrusted origin, or a missing origin with cookies, returns `403` with `{"error":"Forbidden"}`. Better Auth handles its own origin checks.
+- Separate frontend and API origins in production use `SameSite=None; Secure; HttpOnly` session cookies. Browsers may still block third-party cookies. Prefer a same-site deployment for broad browser support.
 - In production (`NODE_ENV=production`), `BETTER_AUTH_URL`, `CLIENT_URL`, and `SUPABASE_URL` must use `https://` so credentials and session cookies (marked `Secure`) only travel over TLS.
 - All app REST API routes (`/api/*` excluding `/api/auth/*`) send `Cache-Control: no-store` so browsers and proxies never cache private responses.
 

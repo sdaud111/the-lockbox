@@ -206,6 +206,12 @@ export function loadEnv(env = process.env) {
     );
   }
 
+  const origins = new Set([config.CLIENT_URL]);
+  if (config.NODE_ENV === "development") {
+    origins.add("http://localhost:5173");
+  }
+  config.CLIENT_ORIGINS = Object.freeze([...origins]);
+
   return Object.freeze(config);
 }
 

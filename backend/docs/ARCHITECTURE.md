@@ -93,6 +93,23 @@ Approved dependencies installed: `helmet`, `express-rate-limit`, `multer`, `file
 
 Existing: `user`, `session`, `account`, `verification` (Better Auth tables), `audit_logs` (migration `0003`), `files` (migration `0004`), `file_shares` (migration `0005`), `share_links` (migration `0006`).
 
+### Supabase access boundary
+
+Clients use Express for all eight tables. Better Auth sessions are independent of Supabase Auth. Migration [0007](../drizzle/0007_enable_backend_rls.sql) enables row-level security (RLS) without client policies. Once applied, PostgreSQL denies row access to ordinary roles by default. The backend connection must own these tables or have `BYPASSRLS`. Express remains responsible for authorizing each request.
+
+The migration leaves table grants intact. Review any other consumers before removing direct client privileges. For Supabase projects where only Express accesses these tables, review the following separately with the migration. It leaves Storage and the backend role unchanged.
+
+```sql
+REVOKE ALL PRIVILEGES ON TABLE
+  public.account, public.audit_logs, public.file_shares, public.files,
+  public.session, public.share_links, public."user", public.verification
+FROM anon, authenticated;
+```
+
+After an approved rollout, verify RLS and client grants in the database, then test sign-in, a permitted file operation and denial for another user. See [Supabase Data API access controls](https://supabase.com/docs/guides/api/securing-your-api).
+
+### File and audit schema
+
 ```
 files (implemented — migration 0004)
   id uuid PK, owner_id → user.id (ON DELETE CASCADE)
@@ -172,9 +189,23 @@ share_links (implemented — migration 0006)
 
 ## 9. Middleware Order (`app.js`)
 
-`helmet()` → `cors({ origin: CLIENT_URL, credentials: true, exposedHeaders: ["Content-Disposition"] })` → `createAuthLimiter()` on `AUTH_RATE_LIMITED_PATHS` → `forwardTrustedClientIp` on `/api/auth` → `toNodeHandler(auth)` on `/api/auth/{*any}` (must stay before `express.json()`) → `createApiLimiter()` on `/api` → `Cache-Control: no-store` on `/api` → `express.json({ limit: "100kb" })` → app routers (`/api/files`, `/api/shares`, `/api/links`, `/api/public/links` with `createPublicLinkLimiter()`, `/api/audit-logs`, `/api/admin`) → `notFound` → `errorHandler`.
+1. Helmet and credentialed CORS run before the public `GET /health` liveness check.
+2. The auth limiter and `forwardTrustedClientIp` precede Better Auth on `/api/auth/{*any}`. Better Auth reads the raw body and verifies origins itself.
+3. App requests under `/api` pass through `createApiLimiter()`, `Cache-Control: no-store` and the write-origin check. Browser writes must come from an allowed frontend or the API origin. Writes with cookies and no origin receive `403`.
+4. `express.json({ limit: "100kb" })` precedes the file, share, link, audit and admin routers. Public links have their own additional limiter. `notFound` and `errorHandler` run last.
+
+### Render and Vercel configuration
+
+Use `backend` as the Render web service root. Build with `npm ci` and start with `npm start` on Node 24. The listener binds to `0.0.0.0` on Render's `PORT` (local default `3000`). Set the health check path to `/health`. Keep migrations separate from startup.
+
+- Copy the variable names from [`.env.example`](../.env.example) into Render. Set `NODE_ENV=production`, `BETTER_AUTH_URL` to the API origin and `CLIENT_URL` to the exact frontend origin. Set Vercel's `VITE_API_URL` to the same API origin without `/api`.
+- Keep `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on the backend. Register `<BETTER_AUTH_URL>/api/auth/callback/google` with Google.
+- Use the existing `DATABASE_URL` with certificate verification. The [Supabase session pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) supports IPv4. Mount the provider CA as a [Render secret file](https://render.com/docs/configure-environment-variables) and set `DATABASE_CA_FILE` to `/etc/secrets/<filename>`.
+- Use the existing `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and private `SUPABASE_STORAGE_BUCKET`. Preserve the original `FILE_ENCRYPTION_KEY` exactly. Replacing it would prevent decryption of stored files.
 
 ### Production HTTPS Notes
+
+CORS and Better Auth use the same frontend allowlist. Only development adds `http://localhost:5173` automatically. Distinct production origins use `SameSite=None` for cross-site requests. Other environments and same-origin deployments use `Lax`. Test login, refresh and logout in a browser with third-party cookies blocked. If sessions fail, use a same-origin proxy or shared parent domain as described in [Better Auth's cookie guide](https://better-auth.com/docs/concepts/cookies).
 
 - When `NODE_ENV=production`, `config/env.js` requires `https://` for `BETTER_AUTH_URL`, `CLIENT_URL`, and `SUPABASE_URL`, and Better Auth marks session cookies `Secure` when `BETTER_AUTH_URL` uses `https://` or `NODE_ENV=production`.
 - Set `DATABASE_CA_FILE` to a provider-issued PEM CA when PostgreSQL uses a private certificate authority. The backend uses it for the database connection and verifies the server certificate and hostname.

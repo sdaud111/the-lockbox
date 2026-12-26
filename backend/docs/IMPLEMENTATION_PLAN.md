@@ -131,3 +131,10 @@ Phase T (tooling: formatting + test harness)  ✅ done
 - Cleaned up stale comments in `app.js` and `db/schema.js` (comments only; no migration).
 - Documented known limitations and Better Auth's 8–128 char password bounds across `REQUIREMENTS.md`, `ARCHITECTURE.md`, and both copies of `API_SPECIFICATION.md`.
 - Tests: expanded `env.test.js`, `authMiddleware.test.js`, `app.test.js`, `filesUpload.test.js`, and added `securityHardening.test.js`.
+
+## Deployment preparation
+
+- Bind to `0.0.0.0` on the configured port and serve public `GET /health` before auth.
+- Align the frontend origins for CORS and Better Auth. Test production session cookies, origin checks for writes and rejection of the local development origin.
+- Review the generated RLS migration for all eight backend tables and the separate [Supabase grant changes](./ARCHITECTURE.md#supabase-access-boundary). Confirm the server role retains access before applying either change.
+- Verify the private bucket and database configuration independently of HTTP health checks. Keep the existing file encryption key.

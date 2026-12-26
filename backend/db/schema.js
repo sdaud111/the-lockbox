@@ -13,6 +13,8 @@ import {
   unique,
 } from "drizzle-orm/pg-core";
 
+// Only the backend accesses these tables. RLS without client policies denies
+// direct row access through Supabase while the server role handles requests.
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -28,7 +30,7 @@ export const user = pgTable("user", {
   banned: boolean("banned").default(false),
   banReason: text("ban_reason"),
   banExpires: timestamp("ban_expires"),
-});
+}).enableRLS();
 
 export const session = pgTable(
   "session",
@@ -48,7 +50,7 @@ export const session = pgTable(
     impersonatedBy: text("impersonated_by"),
   },
   (table) => [index("session_userId_idx").on(table.userId)],
-);
+).enableRLS();
 
 export const account = pgTable(
   "account",
@@ -72,7 +74,7 @@ export const account = pgTable(
       .notNull(),
   },
   (table) => [index("account_userId_idx").on(table.userId)],
-);
+).enableRLS();
 
 export const verification = pgTable(
   "verification",
@@ -88,7 +90,7 @@ export const verification = pgTable(
       .notNull(),
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)],
-);
+).enableRLS();
 
 // Security-relevant events (FR-12, ARCHITECTURE §12). Append-only: rows are
 // never updated or deleted by the application.
@@ -146,7 +148,7 @@ export const auditLogs = pgTable(
     index("audit_logs_createdAt_idx").on(table.createdAt),
     index("audit_logs_action_idx").on(table.action),
   ],
-);
+).enableRLS();
 
 export const files = pgTable(
   "files",
@@ -180,7 +182,7 @@ export const files = pgTable(
   (table) => [
     index("files_ownerId_createdAt_idx").on(table.ownerId, table.createdAt),
   ],
-);
+).enableRLS();
 
 export const SHARE_PERMISSIONS = Object.freeze(["view", "download"]);
 
@@ -221,7 +223,7 @@ export const fileShares = pgTable(
     ),
     index("file_shares_sharedByUserId_idx").on(table.sharedByUserId),
   ],
-);
+).enableRLS();
 
 export const shareLinks = pgTable(
   "share_links",
@@ -247,7 +249,7 @@ export const shareLinks = pgTable(
     index("share_links_fileId_createdAt_idx").on(table.fileId, table.createdAt),
     index("share_links_createdBy_idx").on(table.createdBy),
   ],
-);
+).enableRLS();
 
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),

@@ -1,4 +1,4 @@
-import { CLIENT_URL, env } from "./config/env.js";
+import { env } from "./config/env.js";
 import express from "express";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./auth.js";
@@ -37,11 +37,17 @@ app.use(helmet());
 
 app.use(
   cors({
-    origin: CLIENT_URL,
+    origin: env.CLIENT_ORIGINS,
     credentials: true,
     exposedHeaders: ["Content-Disposition"],
   }),
 );
+
+// Liveness only. Health probes never open a session or query Supabase.
+app.get("/health", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.status(200).json({ status: "ok", service: "The Lockbox API" });
+});
 
 app.use(AUTH_RATE_LIMITED_PATHS, createAuthLimiter());
 app.use("/api/auth", forwardTrustedClientIp);
@@ -54,6 +60,18 @@ app.use("/api", createApiLimiter());
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
+});
+
+// CORS alone cannot stop cross-site form submissions with session cookies.
+app.use("/api", (req, res, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+
+  const origin = req.get("Origin");
+  if (!origin && !req.get("Cookie")) return next();
+  if (origin === env.BETTER_AUTH_URL || env.CLIENT_ORIGINS.includes(origin)) {
+    return next();
+  }
+  return res.status(403).json({ error: "Forbidden" });
 });
 
 // Mount body-parsing middleware after the Better Auth handler.

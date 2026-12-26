@@ -5,6 +5,16 @@ import app from "../app.js";
 
 const CLIENT_ORIGIN = process.env.CLIENT_URL;
 
+it("reports public liveness without API rate limits or session cookies", async () => {
+  const res = await request(app).get("/health");
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body, { status: "ok", service: "The Lockbox API" });
+  assert.equal(res.headers["ratelimit-policy"], undefined);
+  assert.equal(res.headers["set-cookie"], undefined);
+  assert.equal(res.headers["cache-control"], "no-store");
+  assert.equal(res.headers["x-content-type-options"], "nosniff");
+});
+
 describe("app CORS policy", () => {
   it("allows credentialed requests from the client origin", async () => {
     const res = await request(app)
@@ -17,7 +27,7 @@ describe("app CORS policy", () => {
     assert.equal(res.headers["access-control-allow-credentials"], "true");
   });
 
-  it("no longer allows the old hardcoded localhost origin", async () => {
+  it("does not add localhost outside development", async () => {
     const res = await request(app)
       .options("/api/auth/get-session")
       .set("Origin", "http://localhost:5173")
