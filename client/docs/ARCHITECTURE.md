@@ -80,6 +80,10 @@ client/
 
 ## 4. Route Map
 
+Use `client` as the Vercel project root. The rewrite in `vercel.json` serves
+`index.html` for direct visits and refreshes so `BrowserRouter` can resolve
+the original path, including nested share links.
+
 | Path                                                             | Guard            | Component       | Status                                          |
 | ---------------------------------------------------------------- | ---------------- | --------------- | ----------------------------------------------- |
 | `/`                                                              | Public           | `Landing`       | Implemented                                     |
@@ -120,6 +124,9 @@ displays weekdays with timestamps, and loads 10 records per page.
 
 ## 5. Auth & Data-Fetching Architecture
 
+- **Local development** — Copy `.env.example` to `.env.development.local` inside `client/`. The default API origin is `http://localhost:3000`. Keep the local origin out of `.env` and `.env.local` because Vite also loads those files for production builds.
+- **Deployment** — Leave `VITE_API_URL` unset until the backend is ready. Then set it in the hosting provider's build environment to the backend's HTTPS origin without `/api` and rebuild. Match the backend's `BETTER_AUTH_URL` to that origin and `CLIENT_URL` to the deployed frontend origin. All `VITE_*` values are public. Keep Supabase credentials and other secrets on the server.
+- **Missing or invalid origin** — Both clients stay uninitialized. `AuthProvider` supplies a signed-out state without checking the session. `BackendRoute` shows a temporary notice for account, workspace, admin and shared-file routes. Visitors can still browse the public pages and change appearance settings.
 - **Auth & session:** Use `authClient` (`lib/auth-client.js`) for all `/api/auth/*` calls (sign-up, sign-in, Google OAuth, sign-out, `updateUser`, `changePassword`, and `admin.*`). Consume session state in components via `useAuth()` (`src/context/useAuth.js`).
 - Login and signup translate known auth failures into messages with a next step. Unknown failures keep their backend details out of the dialog.
 - Session checks retry temporary startup connection failures and server errors. If the retry window is exhausted, `MainLayout.jsx` offers an inline retry while the public page stays usable.

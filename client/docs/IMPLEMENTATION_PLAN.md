@@ -49,6 +49,7 @@ Phase T (tooling: Vitest + RTL + ESLint + Oxfmt)  ✅ done
 
 - Open Profile after signup and as the default for email and Google sign-in. When login started at a protected route, return to its validated in-app path.
 - Added `lib/env.js` reading/validating `VITE_API_URL` (used by `lib/auth-client.js` and `lib/axios.js`) and `.env.example`.
+- Isolated the local API origin in `.env.development.local`. Production builds without a valid HTTPS backend origin keep public pages available and skip API requests.
 - Google `callbackURL` uses `window.location.origin`.
 - Tests: `Login.test.jsx`, `Signup.test.jsx`, `GoogleLoginButton.test.jsx`, `lib/env.test.js`.
 

@@ -65,6 +65,8 @@ Phases **T** and **0** are complete. Phase **1** was backend-only. The frontend 
 - [x] Profile is the default after signup and login
 - [x] Email and Google sign-in honor the validated return path from a protected route
 - [x] Added `lib/env.js` (`VITE_API_URL`) and `.env.example`
+- [x] Verified public pages and the temporary notice for backend routes without `VITE_API_URL` in `src/App.test.jsx`
+- [x] Added the Vercel SPA rewrite and verified a nested share link refresh in the local production preview
 - [x] Added tests (`Login.test.jsx`, `Signup.test.jsx`, `GoogleLoginButton.test.jsx`, `lib/env.test.js`)
 
 ### Phase 1: Audit Logging Foundation ➖ Backend Only
