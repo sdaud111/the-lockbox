@@ -41,8 +41,8 @@ This file provides guidance to AI coding agents when working in `client/` for **
 
 **Git workflow**
 
-- Create a new branch for every feature.
-- Commit and merge into `main` only after the user has reviewed the changes, and before starting the next feature.
+- Work directly on `main` by default. Create a branch only when the user requests one.
+- Commit or merge only after user review.
 
 **Explain the code concisely**
 
