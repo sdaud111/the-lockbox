@@ -17,7 +17,7 @@ Phased frontend roadmap derived from [REQUIREMENTS.md](./REQUIREMENTS.md), [ARCH
 | Share dialog, permissions, preview, "Shared with me" (FR-07, FR-08, FR-10)  | ✅ Integrated (Phase 4)                              |
 | Expiring share link UI & public `/share/:token` page (FR-09, FR-10)         | ✅ Integrated (Phase 5)                              |
 | Profile, Activity, and Admin pages (FR-03, FR-12, FR-13)                    | 🟡 Profile, activity, and admin integrated (Phase 6) |
-| Remove duplicate `react-router` dependency & final verification             | ⬜ Pending (Phase 7)                                 |
+| Dependency cleanup and final verification                                   | 🟡 Manual verification pending (Phase 7)             |
 
 ## Phase Dependencies
 
@@ -126,6 +126,6 @@ Audit schema, `logEvent` service, and Better Auth audit hooks live entirely in `
 
 **Depends on:** all previous phases.
 
-- Remove duplicate `react-router` dependency from `client/package.json` (code imports only `react-router-dom`).
+- Removed the duplicate router dependency, the unused Poppins package and leftover starter files.
 - Run `npm test`, `npm run lint`, `npm run build` in `client/`, and `npm run format:check` at repo root.
 - Verify responsive layouts, dark/light theme contrast, keyboard/label accessibility, and manual end-to-end flows with the backend (OAuth, upload, download hash match, sharing, expiring link in incognito, admin RBAC).

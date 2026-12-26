@@ -26,14 +26,13 @@ This document describes the frontend architecture (`client/`) for **The Lockbox*
 
 ---
 
-## 2. Resolved Bugs & Open Hygiene Items
+## 2. Resolved Bugs & Cleanup
 
 - **Resolved (Phase 0):**
   - Profile is the default workspace entry after email login, signup, or Google sign-in and from the landing page's Open workspace link.
   - `Login.jsx` validates the in-app `state.from` path for email and Google sign-in so they can return the user to a requested protected page.
   - Hardcoded backend URLs replaced with validated `VITE_API_URL` (`lib/env.js`).
-- **Open hygiene (deferred to Phase 7):**
-  - `client/package.json` lists both `react-router` (v8) and `react-router-dom` (v7); code imports only `react-router-dom`. Remove the duplicate `react-router` dependency in Phase 7.
+- **Cleanup (Phase 7)** — The app imports routing through `react-router-dom`, which installs its compatible version of `react-router`.
 
 ---
 
