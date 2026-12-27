@@ -270,37 +270,15 @@ describe("public page navigation", () => {
     expect(localStorage.getItem("theme")).toBe("light");
   });
 
-  it("saves the selected accent separately from light and dark mode", async () => {
-    const user = userEvent.setup();
-    localStorage.setItem("theme", "light");
-    const { unmount } = renderRoute("/settings");
-    const root = document.documentElement;
-    const options = within(
-      screen.getByRole("radiogroup", { name: "Accent color" }),
-    );
-    const green = options.getByRole("radio", { name: "Green" });
-    const blue = options.getByRole("radio", { name: "Blue" });
-    expect(green.checked).toBe(true);
-
-    await user.click(blue);
-    expect(blue.checked).toBe(true);
-    expect(root.dataset.accent).toBe("blue");
-    expect(localStorage.getItem("accent")).toBe("blue");
-    expect(localStorage.getItem("theme")).toBe("light");
-
-    await user.click(
-      screen.getByRole("button", { name: "Switch to dark mode" }),
-    );
-    expect(root.classList.contains("dark")).toBe(true);
-    expect(root.dataset.accent).toBe("blue");
-
-    unmount();
-    delete root.dataset.accent;
+  it("shows only the mode toggle even with a previous accent saved", () => {
+    localStorage.setItem("accent", "blue");
     renderRoute("/settings");
-    expect(screen.getByRole("radio", { name: "Blue" }).checked).toBe(true);
-    await user.click(screen.getByRole("radio", { name: "Green" }));
-    expect(root.dataset.accent).toBe("green");
-    expect(localStorage.getItem("accent")).toBe("green");
-    expect(localStorage.getItem("theme")).toBe("dark");
+
+    expect(screen.queryByText("Accent color")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(document.documentElement.hasAttribute("data-accent")).toBe(false);
+    expect(
+      screen.getByRole("button", { name: /switch to .* mode/i }),
+    ).toBeTruthy();
   });
 });

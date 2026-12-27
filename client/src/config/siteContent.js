@@ -237,12 +237,6 @@ export const siteContent = {
     href: "/settings",
     appearance: "Appearance",
     appearanceNote: "Your theme is saved on this device.",
-    accent: "Accent color",
-    accentNote: "Choose a color for buttons and highlights.",
-    accentOptions: [
-      { value: "green", label: "Green" },
-      { value: "blue", label: "Blue" },
-    ],
     lightMode: { label: "Switch to light mode", icon: FiSun },
     darkMode: { label: "Switch to dark mode", icon: FiMoon },
     account: "Account",

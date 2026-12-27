@@ -146,7 +146,7 @@ displays weekdays with timestamps, and loads 10 records per page.
 - Edit page copy and UI labels in `src/config/siteContent.js`. Page components use those values in their layouts.
 - Edit both palettes and shared typography in `src/config/siteTheme.css`. `MainLayout` shares one interactive binary canvas across public and protected pages. The canvas reads the accent color from the active palette.
 - Standalone page headings use the shared `type-route-title` typography. The landing hero and its embedded sections have their own heading styles.
-- The navbar gear links to `/settings`. An explicit Light or Dark choice updates the document root and is saved in `localStorage.theme`. The Green or Blue accent is saved separately in `localStorage.accent`. The page applies both preferences before rendering and defaults to the system color scheme with a green accent. `siteTheme.css` maps the selected accent and mode to the shared color tokens.
+- The navbar gear links to `/settings`. Light and dark modes share one red accent, with a softer tint on dark surfaces. The page applies the saved `localStorage.theme` before rendering and otherwise follows the system color scheme.
 - Reusable Tailwind class strings are commonly grouped in a local `styles` object inside each component file.
 - Login and Sign up share `src/components/Auth.jsx` for the binary background, account panel, and form styling. The landing CTAs, navbar account links, and auth submit buttons share the transitions in `src/components/Button.jsx`.
 

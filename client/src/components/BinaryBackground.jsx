@@ -103,7 +103,7 @@ export default function BinaryBackground({ spacing = 30, radius = 150 }) {
     const themeObserver = new MutationObserver(updateColor);
     themeObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["class", "data-theme", "data-accent"],
+      attributeFilter: ["class"],
     });
 
     window.addEventListener("resize", resize);
