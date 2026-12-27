@@ -126,14 +126,14 @@ export const siteContent = {
       "Get help with your account, ask about file transfers, or share feedback with the team.",
     address: "School of Electrical Engineering & Computer Sciences",
     phone: "+92 333 3030303",
-    email: "queries@thelockbox.com",
+    email: "thelockbox@gmail.com",
     form: {
       emailLabel: "Your email",
       emailPlaceholder: "you@example.com",
       messageLabel: "Message",
       messagePlaceholder: "How can we help?",
-      deliveryNote: "Opens a draft in your email app.",
-      submitLabel: "Open email draft",
+      deliveryNote: "Review and send in your email app.",
+      submitLabel: "Open email app",
       subject: siteName + " support",
       replyLabel: "Reply to",
     },
@@ -632,6 +632,16 @@ export const breadcrumbPages = [
   { href: "/share/:token", label: siteContent.files.shareHeading },
   { href: "/s/:token", label: siteContent.files.shareHeading },
 ];
+
+// Encodes the message and reply address as body text in the support draft.
+export function getContactDraftUrl(replyTo, message) {
+  const { email, form } = siteContent.contact;
+  const subject = encodeURIComponent(form.subject);
+  const body = encodeURIComponent(
+    `${message.trim().replace(/\r?\n/g, "\r\n")}\r\n\r\n${form.replyLabel}: ${replyTo.trim()}`,
+  );
+  return `mailto:${email}?subject=${subject}&body=${body}`;
+}
 
 // Keeps public links in the footer and shows account links for the current session.
 export function getFooterGroups(accountLinks) {

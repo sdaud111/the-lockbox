@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { getContactDraftUrl } from "../config/siteContent";
 
 vi.mock("../components/BinaryBackground", () => ({
   default: () => <canvas aria-hidden="true" />,
@@ -130,6 +131,39 @@ describe("public page navigation", () => {
       ).toBe(true);
     },
   );
+
+  it.each(["/", "/contact"])("shows the support mailbox on %s", (path) => {
+    renderRoute(path);
+    const contact = within(
+      screen.getByRole("region", { name: "Contact The Lockbox" }),
+    );
+    expect(contact.getByText("thelockbox@gmail.com")).toBeTruthy();
+    expect(
+      contact.getByRole("button", { name: "Open email app" }),
+    ).toBeTruthy();
+    const footer = within(screen.getByRole("contentinfo"));
+    expect(
+      footer
+        .getByRole("link", { name: "thelockbox@gmail.com" })
+        .getAttribute("href"),
+    ).toBe("mailto:thelockbox@gmail.com");
+  });
+
+  it("keeps message text and the reply address inside the support email body", () => {
+    const draft = new URL(
+      getContactDraftUrl(
+        "me+test@example.org",
+        "Help & feedback?\n#2 + 50% &cc=other@example.org",
+      ),
+    );
+    expect(draft.protocol).toBe("mailto:");
+    expect(draft.pathname).toBe("thelockbox@gmail.com");
+    expect(draft.searchParams.get("subject")).toBe("The Lockbox support");
+    expect(draft.searchParams.get("body")).toBe(
+      "Help & feedback?\r\n#2 + 50% &cc=other@example.org\r\n\r\nReply to: me+test@example.org",
+    );
+    expect(draft.searchParams.has("cc")).toBe(false);
+  });
 
   it("expands a question, filters results, and links to the contact page", async () => {
     const user = userEvent.setup();

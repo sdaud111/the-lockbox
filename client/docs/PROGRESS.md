@@ -116,6 +116,7 @@ Phases **T** and **0** are complete. Phase **1** was backend-only. The frontend 
 ### Phase 7: Cleanup and Final Verification 🟡 In progress
 
 - [x] Keep the light and dark mode toggle with one red accent across the site
+- [x] Open a support email draft with the visitor's message and reply address on both contact forms
 - [x] Remove duplicate `react-router` dependency from `client/package.json`
 - [x] Run `npm test`, `npm run lint`, `npm run build` in `client/`, and root `npm run format:check`
 - [ ] Complete manual end-to-end UX, theme, accessibility, and integration checks

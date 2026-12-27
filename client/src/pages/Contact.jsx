@@ -1,9 +1,7 @@
 import { FiArrowRight } from "react-icons/fi";
-import { siteContent } from "../config/siteContent";
+import { getContactDraftUrl, siteContent } from "../config/siteContent";
 
 const { contact } = siteContent;
-const contactEmail =
-  import.meta.env.VITE_CONTACT_EMAIL?.trim() || contact.email;
 
 const field =
   "w-full rounded-lg border border-foreground/15 bg-field/60 px-4 py-3 text-base text-foreground placeholder:text-placeholder focus:border-accent focus:outline-none";
@@ -16,14 +14,10 @@ export function ContactContent({ embedded = false }) {
   function openEmailDraft(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const replyTo = String(form.get("email")).trim();
-    const message = String(form.get("message")).trim();
-    const subject = encodeURIComponent(contact.form.subject);
-    const body = encodeURIComponent(
-      `${message}\r\n\r\n${contact.form.replyLabel}: ${replyTo}`,
+    window.location.href = getContactDraftUrl(
+      form.get("email"),
+      form.get("message"),
     );
-
-    window.location.href = `mailto:${contactEmail}?subject=${subject}&body=${body}`;
   }
 
   return (
@@ -78,6 +72,9 @@ export function ContactContent({ embedded = false }) {
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p id="contact-delivery-note" className="type-card-copy">
+              <span className="block font-semibold text-foreground select-all">
+                {contact.email}
+              </span>
               {contact.form.deliveryNote}
             </p>
             <button

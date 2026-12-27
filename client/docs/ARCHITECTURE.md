@@ -103,9 +103,10 @@ the original path, including nested share links.
 
 The landing page reuses the Services, About, Contact, and FAQs sections from
 their standalone routes. Landing sections size to their content, with a shared
-responsive gap between sections. The contact form opens a draft in the
-visitor's mail app using the site contact address or the optional public
-`VITE_CONTACT_EMAIL` override.
+responsive gap between sections. Both contact forms open a draft addressed to
+`thelockbox@gmail.com` with the message and reply address in the body.
+Visitors send the draft in their email app. The forms and footer display
+the same address from `siteContent.js` for manual contact.
 
 The shared header reserves space for navigation during the first session check.
 It keeps the public menu visible during login and shows workspace links once the
